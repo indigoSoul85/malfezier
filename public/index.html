@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Malfezier softens over-crisp audio: lip smacks, saliva clicks, sibilance. Turn one knob until it stops bothering you.">
+  <meta name="color-scheme" content="dark">
+  <title>Malfezier</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13.5' fill='%23ead9b0' stroke='%23c9a25a' stroke-width='3'/%3E%3Cpath d='M16 16 L22.5 8.5' stroke='%232e1e10' stroke-width='2.6' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23b48a45'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to the controls</a>
+
+  <header class="masthead">
+    <div class="brand">
+      <p class="wordmark">Malfezier</p>
+      <p class="tagline">Takes the edge off voices that were recorded too well.</p>
+    </div>
+    <div class="power">
+      <svg class="works" id="works" viewBox="0 0 72 50" aria-hidden="true" focusable="false"></svg>
+      <div class="status-block">
+        <p class="status" id="status" role="status"><span class="lamp" aria-hidden="true"></span><span id="status-text">Not listening</span></p>
+        <p class="latency" id="latency" hidden></p>
+      </div>
+      <div class="power-btn">
+        <span class="steam" aria-hidden="true"><i></i><i></i><i></i></span>
+        <button type="button" class="btn btn-primary" id="power" aria-describedby="status-text">Start listening</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="notices" id="notices" aria-live="polite"></div>
+
+  <noscript>
+    <p class="notice notice-error">Malfezier processes audio in your browser, so it needs JavaScript. Turn it on for this page and reload.</p>
+  </noscript>
+
+  <main id="main" tabindex="-1">
+    <h1 class="visually-hidden">Malfezier sound softener</h1>
+
+    <div class="faceplate">
+      <section class="dial-section" aria-labelledby="amount-h">
+        <h2 id="amount-h" class="section-h">Amount</h2>
+        <div class="knob" id="knob" aria-hidden="true">
+          <svg viewBox="-30 -30 300 300" class="knob-svg" focusable="false">
+            <defs>
+              <linearGradient id="bezel-grad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#f3dca0"/>
+                <stop offset="0.3" stop-color="#9c7634"/>
+                <stop offset="0.52" stop-color="#e6c983"/>
+                <stop offset="0.78" stop-color="#6e5020"/>
+                <stop offset="1" stop-color="#d9b56c"/>
+              </linearGradient>
+              <radialGradient id="face-grad" cx="42%" cy="36%" r="75%">
+                <stop offset="0" stop-color="#f7eed6"/>
+                <stop offset="0.68" stop-color="#ebdab2"/>
+                <stop offset="1" stop-color="#d9c191"/>
+              </radialGradient>
+              <radialGradient id="cap-grad" cx="35%" cy="30%" r="80%">
+                <stop offset="0" stop-color="#fbe9b8"/>
+                <stop offset="0.6" stop-color="#b48a45"/>
+                <stop offset="1" stop-color="#5e4318"/>
+              </radialGradient>
+              <linearGradient id="gear-brass-grad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#e2c27c"/>
+                <stop offset="0.5" stop-color="#a57f3c"/>
+                <stop offset="1" stop-color="#5a4018"/>
+              </linearGradient>
+              <linearGradient id="gear-copper-grad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#d08a58"/>
+                <stop offset="0.5" stop-color="#8c4f28"/>
+                <stop offset="1" stop-color="#4a2512"/>
+              </linearGradient>
+            </defs>
+            <g id="dial-gears" class="dial-gears"></g>
+            <circle cx="120" cy="120" r="116" fill="url(#bezel-grad)" class="bezel"/>
+            <circle cx="120" cy="120" r="104.5" class="bezel-lip"/>
+            <circle cx="120" cy="120" r="102" fill="url(#face-grad)"/>
+            <text x="120" y="86" class="knob-maker">Malfezier</text>
+            <path id="knob-track" class="knob-track" d=""/>
+            <path id="knob-arc" class="knob-arc" d=""/>
+            <g id="knob-ticks" class="knob-ticks"></g>
+            <rect x="93" y="157" width="54" height="28" rx="3" class="knob-window"/>
+            <g transform="translate(120 120)">
+              <g id="knob-pointer" class="needle">
+                <path d="M -2.4 24 L -1.7 -64 L -6 -70 L 0 -96 L 6 -70 L 1.7 -64 L 2.4 24 Z"/>
+                <circle cy="27" r="7" class="needle-tail"/>
+              </g>
+              <circle r="9" fill="url(#cap-grad)" class="needle-cap"/>
+            </g>
+          </svg>
+          <p class="knob-readout"><span id="amount-readout">40</span></p>
+        </div>
+        <div class="field amount-field">
+          <label for="amount">Amount</label>
+          <input type="range" id="amount" min="0" max="100" step="1" value="40" aria-describedby="amount-hint">
+          <p class="hint" id="amount-hint">Turn it up until the lip smacks stop bothering you. Drag the dial, or use the arrow keys.</p>
+        </div>
+
+        <div class="ab">
+          <button type="button" class="btn" id="bypass" aria-pressed="false" aria-keyshortcuts="B" aria-describedby="bypass-hint">Hear original</button>
+          <p class="hint" id="bypass-hint">Hold <kbd>Space</kbd> to compare, or press <kbd>B</kbd> to switch.</p>
+        </div>
+
+        <div class="field volume-field">
+          <label for="volume">Output volume</label>
+          <div class="range-row">
+            <input type="range" id="volume" min="-24" max="12" step="0.5" value="0" aria-describedby="volume-hint">
+            <output for="volume" id="volume-out">0 dB</output>
+          </div>
+          <p class="hint" id="volume-hint">Louder than this needs your speakers' own volume, under <em>Settings › System › Sound › All sound devices</em>.</p>
+          <p class="hint hint-warn" id="limit-warning" role="status"></p>
+        </div>
+      </section>
+
+      <section class="character-section" aria-labelledby="character-h">
+        <h2 id="character-h" class="section-h">Character</h2>
+        <fieldset class="chips" id="preset-list">
+          <legend class="visually-hidden">Preset</legend>
+        </fieldset>
+        <p class="blurb" id="preset-blurb"></p>
+        <div class="modified" id="modified" hidden>
+          <p id="modified-text"></p>
+          <button type="button" class="btn btn-small" id="reset-preset">Undo my changes</button>
+        </div>
+
+        <h2 class="section-h scope-h" id="scope-h">What's being taken off</h2>
+        <div class="scope">
+          <canvas id="spectrum" role="img" aria-labelledby="scope-h" aria-describedby="scope-legend"></canvas>
+          <p class="scope-idle" id="scope-idle">Start listening or play the test clip to see the sound.</p>
+        </div>
+        <ul class="legend" id="scope-legend">
+          <li><span class="swatch swatch-line" aria-hidden="true"></span>Original</li>
+          <li><span class="swatch swatch-fill" aria-hidden="true"></span>What you hear</li>
+          <li><span class="swatch swatch-hatch" aria-hidden="true"></span>Removed</li>
+        </ul>
+
+        <div class="meters">
+          <div class="meter">
+            <span class="meter-label" id="m-in-l">In</span>
+            <span class="meter-bar" aria-hidden="true"><span class="meter-fill" id="m-in"></span></span>
+            <span class="meter-value" id="m-in-v">–</span>
+          </div>
+          <div class="meter">
+            <span class="meter-label" id="m-out-l">Out</span>
+            <span class="meter-bar" aria-hidden="true"><span class="meter-fill" id="m-out"></span></span>
+            <span class="meter-value" id="m-out-v">–</span>
+          </div>
+          <div class="meter meter-mouth">
+            <span class="meter-label" id="m-gr-l">Mouth noise removed</span>
+            <span class="meter-bar" aria-hidden="true"><span class="meter-fill" id="m-gr"></span></span>
+            <span class="meter-value" id="m-gr-v">–</span>
+          </div>
+          <div class="meter meter-limit">
+            <span class="meter-label" id="m-lim-l">Peak limiting</span>
+            <span class="meter-bar" aria-hidden="true"><span class="meter-fill" id="m-lim"></span></span>
+            <span class="meter-value" id="m-lim-v">–</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="strip">
+      <section class="devices" aria-labelledby="devices-h">
+        <h2 id="devices-h" class="section-h">Sound path</h2>
+        <div class="pipeline" id="pipeline" data-flow="off" aria-hidden="true">
+          <span class="pipe-plate" id="pipe-in">No source yet</span>
+          <span class="pipe"></span>
+          <span class="pipe-valve"></span>
+          <span class="pipe"></span>
+          <span class="pipe-plate" id="pipe-out">System default</span>
+        </div>
+        <div class="field">
+          <label for="input-device">Listen to</label>
+          <select id="input-device" aria-describedby="path-hint"><option value="">Choose…</option></select>
+        </div>
+        <div class="field">
+          <label for="output-device">Play through</label>
+          <select id="output-device"><option value="default">System default</option></select>
+        </div>
+        <p class="hint" id="path-hint"></p>
+        <details class="engine" id="engine-settings">
+          <summary>Engine room</summary>
+          <div class="engine-body">
+            <div class="engine-grid">
+              <div class="field">
+                <label for="sample-rate">Sample rate</label>
+                <select id="sample-rate">
+                  <option value="0">Match the output device</option>
+                  <option value="44100">44.1 kHz</option>
+                  <option value="48000">48 kHz</option>
+                  <option value="88200">88.2 kHz</option>
+                  <option value="96000">96 kHz</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="buffer">Buffering</label>
+                <select id="buffer" aria-describedby="engine-hint">
+                  <option value="interactive">Shortest delay</option>
+                  <option value="balanced">Balanced</option>
+                  <option value="playback">Steadiest (longer delay)</option>
+                </select>
+              </div>
+            </div>
+            <p class="hint" id="engine-readout" role="status"></p>
+            <p class="hint" id="engine-hint">Crackles or dropouts? Try steadier buffering. Changing either setting restarts the sound for a moment.</p>
+            <label class="switch">
+              <input type="checkbox" role="switch" id="autostart" aria-describedby="autostart-hint">
+              <span>Start listening when this page opens</span>
+            </label>
+            <p class="hint" id="autostart-hint">Works for cables and other devices. A browser tab has to be chosen by hand each time.</p>
+          </div>
+        </details>
+      </section>
+
+      <section class="preview" id="preview" aria-labelledby="preview-h">
+        <h2 id="preview-h" class="section-h">Try it on a sample</h2>
+        <p class="hint">Play a sample through the same settings. Live listening pauses while it plays.</p>
+        <div class="preview-actions">
+          <button type="button" class="btn" id="play-clip">Play test clip</button>
+          <label class="btn" for="preview-file">Choose an audio file</label>
+          <input type="file" id="preview-file" class="visually-hidden" accept="audio/*">
+          <button type="button" class="btn btn-ghost" id="stop-preview" disabled>Stop preview</button>
+        </div>
+        <p class="drop-hint" id="preview-status">Or drop an audio file here.</p>
+      </section>
+    </div>
+
+    <details class="advanced" id="advanced">
+      <summary><span class="summary-title">Fine-tune each stage</span><span class="summary-hint">Changes here stay put when you turn the dial.</span></summary>
+      <div class="modules" id="modules"></div>
+      <section class="preset-tools" aria-labelledby="preset-tools-h">
+        <h2 id="preset-tools-h" class="section-h">Your presets</h2>
+        <div class="preset-tools-row">
+          <div class="field">
+            <label for="save-name">Preset name</label>
+            <input type="text" id="save-name" maxlength="60" autocomplete="off" spellcheck="false">
+          </div>
+          <button type="button" class="btn" id="save-preset">Save as preset</button>
+          <button type="button" class="btn btn-ghost" id="export-preset">Export</button>
+          <label class="btn btn-ghost" for="import-file">Import</label>
+          <input type="file" id="import-file" class="visually-hidden" accept=".json,application/json">
+          <button type="button" class="btn btn-ghost btn-danger" id="delete-preset" hidden>Delete preset</button>
+        </div>
+        <p class="hint" id="save-error" role="alert"></p>
+      </section>
+    </details>
+  </main>
+
+  <footer class="footer">
+    <p class="panic"><strong>Sound gone?</strong> If Windows plays into a cable and this page is closed, press <kbd>Win</kbd>+<kbd>Ctrl</kbd>+<kbd>V</kbd> and pick your speakers.</p>
+    <details class="setup" id="setup">
+      <summary>Ways to feed it sound</summary>
+      <div class="setup-body">
+        <h3>One browser tab (nothing to install)</h3>
+        <ol>
+          <li>Under <em>Listen to</em>, choose <strong>A browser tab</strong>.</li>
+          <li>Pick the tab in Chrome's picker and leave <em>Also share tab audio</em> on.</li>
+          <li>Chrome silences the tab itself, so you hear only the softened version. No Windows setting changes.</li>
+        </ol>
+        <h3>Everything your computer plays (a virtual cable)</h3>
+        <ol>
+          <li>Install a virtual cable. The free <a href="https://vb-audio.com/Cable/" target="_blank" rel="noopener noreferrer">VB-CABLE driver</a> works well; VoiceMeeter, Virtual Audio Cable and BlackHole are recognised too.</li>
+          <li>Send sound into the cable. For everything, set <strong>CABLE Input</strong> as the Windows output device. For one app, set it as that app's output in <em>Settings › System › Sound › Volume mixer</em>. For calls only, set it as the <em>Default Communication Device</em>.</li>
+          <li>Under <em>Listen to</em>, choose the cable's other end (<strong>CABLE Output</strong>), and under <em>Play through</em> your speakers or headphones. Malfezier suggests both.</li>
+          <li>If the cable is your Windows output, the taskbar volume now controls the cable. Set your speakers' own volume under <em>All sound devices</em>.</li>
+        </ol>
+        <p>Malfezier runs at whatever sample rate your devices use. If you hear crackles after a while, setting both ends of the cable to the same rate as your speakers helps.</p>
+      </div>
+    </details>
+    <label class="switch">
+      <input type="checkbox" role="switch" id="shortcuts" checked>
+      <span>Keyboard shortcuts (<kbd>Space</kbd>, <kbd>B</kbd>)</span>
+    </label>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,1017 @@
+/* Malfezier: a patent voice-softening apparatus. Brass on stitched oxblood
+   leather, over a faint patent drawing; the chart is drawn on parchment.
+   Every text/UI color pair is checked against WCAG 2.2 AA (4.5:1 text,
+   3:1 controls and graphics). Decorative strokes are marked as such. */
+
+:root {
+  /* Materials */
+  --walnut: #1e1611;      /* page */
+  --leather: #35221a;     /* faceplate */
+  --well: #1f140e;        /* recesses: inputs, tubes, windows */
+  --iron: #2c221b;        /* stage plates */
+  --brass: #c9a25a;
+  --brass-hi: #ecd398;
+  --brass-mid: #b48a45;
+  --brass-lo: #6e5020;
+  --brass-edge: #a8843f;  /* control boundaries on dark: 4.3:1+ */
+  --copper: #c27a4a;
+  --copper-ink: #8a4a1e;  /* copper drawn on parchment: 4.5:1 */
+  --verdigris: #86c2ad;
+  --parchment: #eee0bf;
+  --parchment-2: #e3d0a6;
+  --sepia: #2e1e10;       /* ink on brass and parchment: 5:1+ */
+  --ink: #f2e7d0;         /* text on dark: 12:1+ */
+  --ink-muted: #cdbb98;   /* 8:1+ */
+  --ember: #f2a283;       /* warnings on dark: 7:1+ */
+  --oxblood: #8e2b1e;     /* errors and removed energy on parchment: 5.5:1+ */
+  --focus-ring: #ffd77a;
+  --hairline: rgba(201, 162, 90, 0.28); /* decorative rules only */
+
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --brass-plate: linear-gradient(180deg, var(--brass-hi) 0%, var(--brass) 48%, var(--brass-mid) 100%);
+  --iron-plate: linear-gradient(180deg, #4a3a2e 0%, #2c221b 100%);
+  --rivet: radial-gradient(circle, #f6e2ad 0 0.9px, var(--brass-mid) 1.8px, #4d3513 3.2px, transparent 3.7px);
+  --filament-cold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24'%3E%3Cpath d='M7 19 V10 L8.5 13 L10 9 L11.5 13 L13 10 V19' fill='none' stroke='%23a8843f' stroke-width='1.1'/%3E%3C/svg%3E");
+  --filament-hot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24'%3E%3Cpath d='M7 19 V10 L8.5 13 L10 9 L11.5 13 L13 10 V19' fill='none' stroke='%23fff6d8' stroke-width='1.5'/%3E%3C/svg%3E");
+
+  /* Type: a calligraphic wordmark, a screen-tuned serif for everything else. */
+  --font-script: Gabriola, "Palatino Linotype", "Book Antiqua", serif;
+  --font-head: "Sitka Subheading", "Sitka Text", Constantia, "Palatino Linotype", Georgia, serif;
+  --font-ui: "Sitka Text", Constantia, "Palatino Linotype", Georgia, serif;
+  --step--1: 0.875rem;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.5625rem;
+  --step-3: 2.25rem;
+
+  /* Space, shape */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px;
+  --r-sm: 4px; --r-md: 8px; --r-lg: 14px; --r-pill: 999px;
+
+  /* Motion */
+  --dur-fast: 140ms;
+  --dur-spring: 460ms;
+  --dur-warm: 900ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* overshoots, then settles */
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { color-scheme: dark; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--font-ui);
+  font-size: var(--step-0);
+  line-height: 1.5;
+  color: var(--ink);
+  background-color: var(--walnut);
+  background-image:
+    url("patent.svg"),
+    var(--grain),
+    radial-gradient(ellipse 120% 70% at 50% 0%, #2c2018 0%, var(--walnut) 65%);
+  background-size: 1200px 900px, 180px 180px, 100% 100%;
+  background-repeat: repeat, repeat, no-repeat;
+  background-position: center top, 0 0, 0 0;
+  padding: 0 var(--s5) var(--s7);
+}
+
+body > * { max-width: 1180px; margin-inline: auto; }
+
+h1, h2, h3, p { margin: 0; }
+
+a { color: var(--brass); text-underline-offset: 0.18em; }
+
+/* Keys look like typewriter keys: a brass ring around a black cap. */
+kbd {
+  display: inline-block;
+  min-width: 1.7em;
+  padding: 0 0.42em;
+  font: 600 0.8em / 1.55 var(--font-ui);
+  text-align: center;
+  color: var(--ink);
+  background: radial-gradient(circle at 50% 30%, #3e2d21, #120b07 85%);
+  border: 1.5px solid var(--brass);
+  border-radius: var(--r-pill);
+  box-shadow: 0 2px 0 #0b0705, inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  white-space: nowrap;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Focus: one system, everywhere ---------- */
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+  border-radius: var(--r-sm);
+}
+main:focus { outline: none; } /* programmatic focus target only (skip link) */
+/* On paper, the ring is ink. */
+.notice :focus-visible { outline-color: var(--sepia); }
+
+.skip-link {
+  position: absolute;
+  left: var(--s4);
+  top: -100px;
+  z-index: 10;
+  padding: var(--s2) var(--s4);
+  background: var(--brass-plate);
+  color: var(--sepia);
+  border-radius: var(--r-md);
+  font-weight: 600;
+}
+.skip-link:focus { top: var(--s4); }
+
+/* ---------- Masthead ---------- */
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4) var(--s6);
+  padding: var(--s6) 0 var(--s5);
+}
+
+.wordmark {
+  font-family: var(--font-script);
+  font-size: clamp(3.25rem, 7.5vw, 5rem);
+  font-feature-settings: "ss05";
+  line-height: 0.95;
+  padding: 0 0.12em 0.05em 0;
+  color: var(--brass);
+  /* Cast brass lettering: lit from above, darker where it turns away. */
+  background: linear-gradient(180deg, var(--brass-hi) 18%, var(--brass) 55%, #a57f3c 88%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.65));
+}
+
+.tagline {
+  margin-top: var(--s1);
+  color: var(--ink-muted);
+  font-family: var(--font-head);
+  font-size: var(--step-1);
+  font-style: italic;
+}
+
+.power {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3) var(--s5);
+}
+
+.works { width: 64px; height: 44px; flex: none; }
+.status-block { display: grid; gap: 2px; }
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+/* The status lamp is a carbon-filament bulb on a brass screw base. */
+.lamp {
+  position: relative;
+  width: 20px; height: 24px;
+  margin-bottom: 5px;
+  border: 1px solid var(--brass-edge);
+  border-radius: 50% 50% 46% 46% / 58% 58% 42% 42%;
+  background:
+    var(--filament-cold) center / 100% 100% no-repeat,
+    radial-gradient(circle at 38% 30%, rgba(255, 255, 255, 0.28), rgba(70, 52, 40, 0.55) 55%, rgba(20, 14, 10, 0.92));
+}
+.lamp::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 10px; height: 6px;
+  margin-left: -5px;
+  border-radius: 0 0 3px 3px;
+  background: repeating-linear-gradient(180deg, var(--brass-hi) 0 1.5px, var(--brass-lo) 1.5px 3px);
+}
+[data-state="live"] .lamp {
+  background:
+    var(--filament-hot) center / 100% 100% no-repeat,
+    radial-gradient(circle at 50% 48%, #ffeab0, #f2b85b 45%, rgba(170, 96, 30, 0.85));
+  box-shadow: 0 0 14px 4px rgba(255, 196, 102, 0.5);
+}
+[data-state="preview"] .lamp {
+  background:
+    var(--filament-hot) center / 100% 100% no-repeat,
+    radial-gradient(circle at 50% 48%, #e8d59f, #b8914b 50%, rgba(90, 60, 25, 0.9));
+  box-shadow: 0 0 8px 1px rgba(255, 196, 102, 0.3);
+}
+[data-state="waiting"] .lamp { /* ready, waiting for a first click: a dull glow */
+  background:
+    var(--filament-hot) center / 100% 100% no-repeat,
+    radial-gradient(circle at 50% 48%, #c9a25a, #7a5a26 55%, rgba(50, 34, 16, 0.92));
+}
+[data-state="error"] .lamp {
+  background: radial-gradient(circle at 40% 32%, #d66a52, var(--oxblood) 55%, #4a120a);
+  border-color: var(--ember);
+}
+
+.latency {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.power-btn { position: relative; }
+
+/* Steam: three puffs rise once when listening starts. */
+.steam {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 0; height: 0;
+  pointer-events: none;
+}
+.steam i {
+  position: absolute;
+  left: -16px;
+  bottom: -10px;
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(242, 231, 208, 0.6), rgba(242, 231, 208, 0) 68%);
+  opacity: 0;
+}
+
+/* ---------- Buttons: brass plates with rivets ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 var(--s5);
+  border: 1px solid var(--brass-lo);
+  border-radius: var(--r-sm);
+  background:
+    var(--rivet) left 7px center / 8px 8px no-repeat,
+    var(--rivet) right 7px center / 8px 8px no-repeat,
+    var(--brass-plate);
+  color: var(--sepia);
+  font: 600 var(--step-0) / 1.2 var(--font-ui);
+  text-shadow: 0 1px 0 rgba(255, 244, 214, 0.45); /* engraved */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.16),
+    0 2px 0 #3d2a12,
+    0 4px 9px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  user-select: none;
+}
+.btn:hover:not(:disabled) { filter: brightness(1.07); }
+.btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 0 #3d2a12, 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+.btn:disabled { cursor: not-allowed; opacity: 0.5; }
+
+.btn-primary {
+  min-height: 50px;
+  min-width: 190px;
+  padding: 0 var(--s6);
+  font-size: var(--step-1);
+  background:
+    var(--rivet) left 10px center / 8px 8px no-repeat,
+    var(--rivet) right 10px center / 8px 8px no-repeat,
+    var(--brass-plate);
+}
+/* Running: the plate swaps to dark iron so "Stop listening" reads as engaged. */
+.btn-primary[data-running="true"] {
+  background:
+    var(--rivet) left 10px center / 8px 8px no-repeat,
+    var(--rivet) right 10px center / 8px 8px no-repeat,
+    var(--iron-plate);
+  color: var(--brass);
+  border-color: var(--brass-edge);
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.6);
+}
+
+.btn-ghost {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--brass);
+  text-shadow: none;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.btn-ghost:hover:not(:disabled) { text-decoration: none; filter: none; }
+.btn-ghost:active:not(:disabled) { transform: none; box-shadow: none; }
+.btn-small {
+  min-height: 34px;
+  padding: 0 var(--s4);
+  font-size: var(--step--1);
+  background:
+    var(--rivet) left 5px center / 7px 7px no-repeat,
+    var(--rivet) right 5px center / 7px 7px no-repeat,
+    var(--brass-plate);
+}
+.btn-ghost.btn-small { background: none; }
+.btn-danger { color: var(--ember); }
+input[type="file"]:focus-visible + .btn,
+.btn:has(+ input[type="file"]:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+
+/* Hear original: a latching push-button. Pressed = sunk into the panel and dark. */
+#bypass {
+  min-width: 160px;
+  text-decoration: none;
+}
+#bypass[aria-pressed="true"] {
+  transform: translateY(2px);
+  background:
+    var(--rivet) left 7px center / 8px 8px no-repeat,
+    var(--rivet) right 7px center / 8px 8px no-repeat,
+    var(--iron-plate);
+  color: var(--brass);
+  border-color: var(--brass-edge);
+  text-shadow: none;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6), 0 0 0 #3d2a12;
+}
+
+select, input[type="text"] {
+  min-height: 42px;
+  width: 100%;
+  padding: 0 var(--s3);
+  border: 1px solid var(--brass-edge);
+  border-radius: var(--r-sm);
+  background: var(--well);
+  color: var(--ink);
+  font: var(--step-0) var(--font-ui);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55);
+}
+select:disabled { color: var(--ink-muted); cursor: not-allowed; }
+
+.field { display: grid; gap: var(--s1); }
+.field > label, .param label { font-weight: 600; }
+.hint { color: var(--ink-muted); font-size: var(--step--1); }
+.hint:empty { display: none; }
+.hint-warn { color: var(--ember); }
+
+/* Range sliders: a brass rail and a knurled knob that rolls as it moves. */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 30px;
+  background: transparent;
+  cursor: pointer;
+  margin: 0;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--brass-edge);
+  background: linear-gradient(to right, var(--copper), var(--brass) var(--fill, 0%), var(--well) var(--fill, 0%));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px; height: 24px;
+  margin-top: -9px;
+  border-radius: 50%;
+  border: 1px solid #3d2a10;
+  background:
+    radial-gradient(circle at 42% 38%, var(--brass-hi) 0 2.5px, var(--brass) 5.5px, #8d6a2e 7.4px, transparent 7.9px),
+    repeating-conic-gradient(from var(--turn, 0deg), #f0d79a 0 9deg, #8d6a2e 9deg 18deg);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+input[type="range"]::-moz-range-track { height: 8px; border-radius: var(--r-pill); border: 1px solid var(--brass-edge); background: var(--well); }
+input[type="range"]::-moz-range-progress { height: 8px; border-radius: var(--r-pill); background: linear-gradient(to right, var(--copper), var(--brass)); }
+input[type="range"]::-moz-range-thumb {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  border: 1px solid #3d2a10;
+  background:
+    radial-gradient(circle at 42% 38%, var(--brass-hi) 0 2.5px, var(--brass) 5.5px, #8d6a2e 7px, transparent 7.5px),
+    repeating-conic-gradient(from var(--turn, 0deg), #f0d79a 0 9deg, #8d6a2e 9deg 18deg);
+}
+input[type="range"]:focus-visible { outline-offset: 2px; }
+
+output { font-variant-numeric: lining-nums tabular-nums; color: var(--ink-muted); }
+
+/* Switches: a knife-switch lever on a small terminal block. Lever left = off,
+   lever right = on (and the right contact glows). */
+.switch { display: inline-flex; align-items: center; gap: var(--s2); cursor: pointer; }
+input[role="switch"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 58px; height: 34px;
+  margin: 0;
+  border: 1px solid var(--brass-edge);
+  border-radius: var(--r-sm);
+  background:
+    radial-gradient(circle at 29px 26px, #f2d99c 0 1.8px, #8d6a2e 3.2px, transparent 3.8px),
+    radial-gradient(circle at 12px 13px, #9a5a30 0 3px, #3a1f0e 3.8px, transparent 4.3px),
+    radial-gradient(circle at 46px 13px, #9a5a30 0 3px, #3a1f0e 3.8px, transparent 4.3px),
+    linear-gradient(180deg, #3a2c22, #1d140e);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 3px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+input[role="switch"]::before {
+  content: "";
+  position: absolute;
+  left: 21px; top: 2px; /* 29 − 8, so the pivot sits on the brass stud */
+  width: 16px; height: 25px;
+  transform-origin: 8px 24px;
+  transform: rotate(-42deg);
+  background:
+    radial-gradient(circle at 8px 5.5px, #6b4c38 0 2.6px, #140c08 4.8px, transparent 5.4px),
+    linear-gradient(90deg, #8d6a2e, #f3dca0 50%, #8d6a2e) 6px 9px / 4px 15px no-repeat;
+}
+input[role="switch"]:checked {
+  background:
+    radial-gradient(circle at 29px 26px, #f2d99c 0 1.8px, #8d6a2e 3.2px, transparent 3.8px),
+    radial-gradient(circle at 12px 13px, #9a5a30 0 3px, #3a1f0e 3.8px, transparent 4.3px),
+    radial-gradient(circle at 46px 13px, #fff1c4 0 3px, #ffc865 4px, rgba(255, 200, 101, 0.35) 7px, transparent 9px),
+    linear-gradient(180deg, #3a2c22, #1d140e);
+}
+input[role="switch"]:checked::before { transform: rotate(42deg); }
+
+/* ---------- Notices: slips of parchment ---------- */
+.notices { display: grid; gap: var(--s2); }
+.notices:not(:empty) { margin-bottom: var(--s4); }
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+  padding: var(--s3) var(--s4);
+  border-radius: 2px;
+  border-left: 6px solid var(--brass-lo);
+  background: var(--grain), radial-gradient(ellipse at 50% 40%, var(--parchment) 60%, var(--parchment-2));
+  color: var(--sepia);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+.notice p { flex: 1 1 320px; }
+.notice strong { color: var(--sepia); }
+.notice a { color: var(--oxblood); }
+.notice .btn-ghost { color: var(--sepia); }
+/* Errors carry a wax seal as well as the dark-red edge. */
+.notice-error { border-left-color: var(--oxblood); }
+.notice-error::before {
+  content: "";
+  flex: none;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #c95c46, var(--oxblood) 55%, #4f150c);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+/* ---------- Faceplate: stitched leather in a brass frame ---------- */
+.faceplate {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) 1fr;
+  border: 3px solid transparent;
+  border-radius: var(--r-lg);
+  background:
+    var(--grain) padding-box,
+    linear-gradient(160deg, #40291f, #2f1e16 70%) padding-box,
+    linear-gradient(135deg, var(--brass-hi), var(--brass-lo) 28%, var(--brass) 52%, var(--brass-lo) 78%, var(--brass-hi)) border-box;
+  box-shadow: 0 30px 60px -28px rgba(0, 0, 0, 0.85);
+}
+.faceplate::before { /* stitching */
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border: 1.5px dashed rgba(201, 162, 90, 0.38);
+  border-radius: 9px;
+  pointer-events: none;
+}
+.faceplate::after { /* corner rivets */
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    var(--rivet) left 3px top 3px / 9px 9px no-repeat,
+    var(--rivet) right 3px top 3px / 9px 9px no-repeat,
+    var(--rivet) left 3px bottom 3px / 9px 9px no-repeat,
+    var(--rivet) right 3px bottom 3px / 9px 9px no-repeat;
+}
+.faceplate > section { padding: var(--s6); }
+.character-section { border-left: 1px solid var(--hairline); min-width: 0; }
+
+.section-h {
+  font-family: var(--font-head);
+  font-size: 1.375rem;
+  font-weight: 400;
+  color: var(--brass);
+  margin-bottom: var(--s3);
+}
+
+/* The dial: an ivory gauge in a brass bezel. */
+.dial-section { display: grid; gap: var(--s5); align-content: start; }
+.dial-section > .section-h { margin-bottom: calc(-1 * var(--s4)); }
+.knob {
+  position: relative;
+  width: min(300px, 100%);
+  aspect-ratio: 1;
+  margin-inline: auto;
+  container-type: inline-size;
+  touch-action: none;
+  cursor: grab;
+}
+.knob.dragging { cursor: grabbing; }
+.knob-svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.55)); }
+.bezel { stroke: #3d2a10; stroke-width: 1; }
+.bezel-lip { fill: #3a2716; }
+.knob-maker { font-family: var(--font-script); font-size: 24px; fill: var(--sepia); text-anchor: middle; opacity: 0.78; }
+.knob-track { fill: none; stroke: rgba(46, 30, 16, 0.16); stroke-width: 6; }
+.knob-arc { fill: none; stroke: var(--copper-ink); stroke-width: 6; }
+.knob-ticks line { stroke: var(--sepia); stroke-width: 1.2; }
+.knob-ticks line.major { stroke-width: 2.6; }
+.knob-num { font: 600 11px var(--font-ui); fill: var(--sepia); text-anchor: middle; }
+.knob-window { fill: var(--well); stroke: var(--brass-lo); stroke-width: 1.5; }
+.needle path { fill: #1c1410; }
+.needle-tail { fill: none; stroke: #1c1410; stroke-width: 3; }
+.needle-cap { stroke: #3d2a10; stroke-width: 0.8; }
+.gear-brass path { fill: url(#gear-brass-grad); stroke: #2a1a0c; stroke-width: 0.8; }
+.gear-copper path { fill: url(#gear-copper-grad); stroke: #2a1a0c; stroke-width: 0.8; }
+.gear-axle { fill: #e9cd8c; stroke: #3d2a10; stroke-width: 0.8; }
+.knob-readout {
+  position: absolute;
+  left: 50%;
+  top: 67%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  font: 600 7.4cqi / 1 var(--font-ui);
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--ink);
+}
+.amount-field label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ab { display: grid; gap: var(--s2); justify-items: start; }
+.range-row { display: flex; align-items: center; gap: var(--s3); }
+.range-row output { min-width: 4.5em; text-align: right; }
+
+/* Character: presets are engraved nameplates held by two screws. Choosing
+   one polishes the plate and tightens its screws a quarter turn. */
+.chips { border: 0; margin: 0 0 var(--s4); padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); }
+.chips input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chips label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 26px;
+  border: 1px solid var(--brass-edge);
+  border-radius: 3px;
+  background: linear-gradient(180deg, #46322a, #2a1d15);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 3px rgba(0, 0, 0, 0.4);
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+.chips label::before,
+.chips label::after { /* slotted screw heads */
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 9px; height: 9px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background:
+    linear-gradient(90deg, transparent 3.5px, #2e1e10 3.5px 5.5px, transparent 5.5px),
+    radial-gradient(circle at 35% 30%, #f3dca0, #9b7638 70%, #5a4018);
+  transform: rotate(-30deg);
+}
+.chips label::before { left: 9px; }
+.chips label::after { right: 9px; }
+.chips label:hover { border-color: var(--brass-hi); }
+.chips label.mine { /* your own presets: a handwritten paper tag */
+  background: var(--grain), var(--parchment);
+  color: var(--sepia);
+  font-style: italic;
+  border: 1px dashed var(--brass-lo);
+}
+.chips input:checked + label {
+  background: var(--brass-plate);
+  border-color: var(--brass-lo);
+  color: var(--sepia);
+  text-shadow: 0 1px 0 rgba(255, 244, 214, 0.5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 0 1px #3d2a12, 0 3px 8px rgba(0, 0, 0, 0.5);
+}
+.chips input:checked + label.mine {
+  background: var(--grain), var(--parchment-2);
+  border: 2px solid var(--brass);
+}
+.chips input:checked + label::before,
+.chips input:checked + label::after { transform: rotate(60deg); }
+.chips input:focus-visible + label { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+
+.blurb {
+  font-family: var(--font-head);
+  font-size: var(--step-1);
+  font-style: italic;
+  line-height: 1.45;
+  max-width: 52ch;
+  min-height: 1.45em;
+}
+.modified {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  margin-top: var(--s3);
+  color: var(--ink-muted);
+}
+.modified[hidden] { display: none; }
+
+/* The chart: a recording drum's paper in a brass frame. */
+.scope-h { margin-top: var(--s6); }
+.scope {
+  position: relative;
+  width: 100%; /* set, so the aspect ratio sets the height and min-height can't widen it */
+  aspect-ratio: 16 / 6;
+  min-height: 150px;
+  border: 4px solid transparent;
+  border-radius: var(--r-md);
+  background:
+    var(--grain) padding-box,
+    radial-gradient(ellipse at 50% 45%, var(--parchment) 55%, var(--parchment-2) 100%) padding-box,
+    linear-gradient(135deg, var(--brass-hi), var(--brass-lo) 35%, var(--brass) 62%, var(--brass-lo)) border-box;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.scope canvas { display: block; width: 100%; height: 100%; }
+.scope-idle {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--s4);
+  text-align: center;
+  color: var(--sepia);
+  font-style: italic;
+}
+.scope-idle[hidden] { display: none; }
+
+.legend {
+  list-style: none;
+  margin: var(--s2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s5);
+  font-size: var(--step--1);
+  color: var(--ink-muted);
+}
+.legend li { display: inline-flex; align-items: center; gap: var(--s2); }
+/* Swatches are little samples of the chart paper, so they read the same as the chart. */
+.swatch {
+  display: inline-block;
+  width: 26px; height: 14px;
+  border-radius: 2px;
+  background-color: var(--parchment);
+  box-shadow: 0 0 0 1px var(--brass-lo);
+}
+.swatch-line { background-image: linear-gradient(transparent 5.5px, var(--sepia) 5.5px 8px, transparent 8px); }
+.swatch-fill { background-image: linear-gradient(transparent 3px, var(--copper-ink) 3px 5px, rgba(176, 116, 48, 0.5) 5px); }
+.swatch-hatch { background-image: repeating-linear-gradient(-45deg, var(--oxblood) 0 2px, transparent 2px 5px); }
+
+/* Meters: glass tubes with brass caps and engraved graduations. */
+.meters { display: grid; gap: var(--s2); margin-top: var(--s5); }
+.meter {
+  display: grid;
+  grid-template-columns: 11.5em 1fr 4.5em;
+  align-items: center;
+  gap: var(--s3);
+  font-size: var(--step--1);
+}
+.meter-label { color: var(--ink-muted); }
+.meter-bar {
+  position: relative;
+  height: 14px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--brass-edge);
+  background: linear-gradient(180deg, #120b07, #24180f 60%, #120b07);
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+.meter-bar::after { /* glass highlight and graduations */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0 20%, transparent 42%),
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(242, 231, 208, 0.22) calc(10% - 1px) 10%);
+}
+.meter-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transform: scaleX(0);
+  border-radius: inherit;
+  background: linear-gradient(180deg, #f5ead3, var(--ink-muted));
+}
+#m-out { background: linear-gradient(180deg, #fff0c4, var(--brass-hi) 35%, var(--brass)); }
+.meter-mouth .meter-fill { background: repeating-linear-gradient(-45deg, var(--copper) 0 3px, #8c4f28 3px 6px); }
+.meter-limit .meter-fill { background: linear-gradient(180deg, #c9eadf, var(--verdigris)); }
+.meter-value { text-align: right; font-variant-numeric: lining-nums tabular-nums; }
+
+/* ---------- Strip: devices + preview (on the drawing, no plate) ---------- */
+.strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s6) var(--s7);
+  padding: var(--s6) var(--s6) 0;
+}
+.devices { display: grid; gap: var(--s3); align-content: start; min-width: 0; }
+
+/* The route, drawn as plumbing: source plate, copper pipe, a valve wheel,
+   more pipe, output plate. The pipes carry a flow while sound is passing. */
+.pipeline {
+  display: grid;
+  /* plates as wide as their names; the pipes take up the slack */
+  grid-template-columns: minmax(0, max-content) minmax(14px, 1fr) 30px minmax(14px, 1fr) minmax(0, max-content);
+  align-items: center;
+  margin-bottom: var(--s2);
+}
+.pipe-plate {
+  min-width: 0;
+  padding: 7px 18px;
+  border: 1px solid var(--brass-lo);
+  border-radius: 3px;
+  background:
+    var(--rivet) left 5px center / 7px 7px no-repeat,
+    var(--rivet) right 5px center / 7px 7px no-repeat,
+    var(--brass-plate);
+  color: var(--sepia);
+  font-size: var(--step--1);
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  text-shadow: 0 1px 0 rgba(255, 244, 214, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 2px 0 #3d2a12, 0 4px 8px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pipe {
+  position: relative;
+  height: 12px;
+  background: linear-gradient(180deg, #e6a878 0%, var(--copper) 38%, #7a421f 100%);
+  border-block: 1px solid #3a1f0e;
+  /* flanges where the pipe meets a fitting */
+  box-shadow: inset 5px 0 0 -1px #5a3016, inset -5px 0 0 -1px #5a3016;
+}
+.pipe::after { /* the flow */
+  content: "";
+  position: absolute;
+  inset: 3px 5px;
+  border-radius: var(--r-pill);
+  background: repeating-linear-gradient(90deg, rgba(255, 240, 200, 0.85) 0 5px, transparent 5px 14px);
+  background-size: 14px 100%;
+  opacity: 0;
+}
+.pipe-valve {
+  width: 30px; height: 30px;
+  background: linear-gradient(135deg, var(--brass-hi), var(--brass-mid));
+  -webkit-mask: var(--gear-icon) center / contain no-repeat;
+  mask: var(--gear-icon) center / contain no-repeat;
+}
+.pipeline[data-flow="off"] .pipe { filter: saturate(0.45) brightness(0.62); }
+.pipeline[data-flow="off"] .pipe-valve { filter: saturate(0.5) brightness(0.7); }
+.pipeline[data-flow="on"] .pipe::after { opacity: 1; }
+
+/* Engine room: the settings that belong to the machine, not the sound. */
+.engine { margin-top: var(--s2); border-top: 1px solid var(--hairline); padding-top: var(--s3); }
+.engine > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: fit-content;
+  min-height: 34px;
+  cursor: pointer;
+  list-style: none;
+  font-family: var(--font-head);
+  font-size: var(--step-1);
+  color: var(--brass);
+}
+.engine > summary::-webkit-details-marker { display: none; }
+.engine > summary::before {
+  content: "";
+  flex: none;
+  width: 20px; height: 20px;
+  background: linear-gradient(135deg, var(--brass-hi), var(--brass-mid));
+  -webkit-mask: var(--gear-icon) center / contain no-repeat;
+  mask: var(--gear-icon) center / contain no-repeat;
+}
+.engine[open] > summary::before { transform: rotate(90deg); }
+.engine-body { display: grid; gap: var(--s3); padding-top: var(--s3); }
+.engine-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--s3); }
+.engine .switch { color: var(--ink); width: fit-content; }
+.preview {
+  display: grid;
+  gap: var(--s3);
+  align-content: start;
+  padding: var(--s4);
+  margin: calc(-1 * var(--s4));
+  border: 2px dashed transparent;
+  border-radius: var(--r-md);
+}
+.preview.dropping { border-color: var(--brass); background: rgba(201, 162, 90, 0.08); }
+.preview-actions { display: flex; flex-wrap: wrap; gap: var(--s3); }
+.drop-hint { color: var(--ink-muted); font-size: var(--step--1); }
+
+/* ---------- Advanced: riveted stage plates ---------- */
+.advanced {
+  margin-top: var(--s7);
+  border-top: 3px double var(--brass-lo);
+}
+.advanced > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s4);
+  padding: var(--s5) var(--s6);
+  cursor: pointer;
+  list-style: none;
+}
+.advanced > summary::-webkit-details-marker { display: none; }
+.advanced > summary::before { /* a brass gear that turns a quarter when opened */
+  content: "";
+  flex: none;
+  width: 26px; height: 26px;
+  background: linear-gradient(135deg, var(--brass-hi), var(--brass-mid));
+  -webkit-mask: var(--gear-icon) center / contain no-repeat;
+  mask: var(--gear-icon) center / contain no-repeat;
+}
+.advanced[open] > summary::before { transform: rotate(90deg); }
+.summary-title { font-family: var(--font-head); font-size: var(--step-2); }
+.summary-hint { color: var(--ink-muted); font-size: var(--step--1); }
+:root {
+  --gear-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-15 -15 30 30'%3E%3Cpath fill-rule='evenodd' d='M -2.78 -8.56 A 9 9 0 0 1 -1.52 -8.87 L -1.17 -14.35 A 14.4 14.4 0 0 1 1.17 -14.35 L 1.52 -8.87 A 9 9 0 0 1 2.78 -8.56 A 9 9 0 0 1 3.98 -8.07 L 7.49 -12.30 A 14.4 14.4 0 0 1 9.39 -10.92 L 6.44 -6.28 A 9 9 0 0 1 7.28 -5.29 A 9 9 0 0 1 7.97 -4.19 L 13.29 -5.55 A 14.4 14.4 0 0 1 14.01 -3.32 L 8.91 -1.30 A 9 9 0 0 1 9.00 0.00 A 9 9 0 0 1 8.91 1.30 L 14.01 3.32 A 14.4 14.4 0 0 1 13.29 5.55 L 7.97 4.19 A 9 9 0 0 1 7.28 5.29 A 9 9 0 0 1 6.44 6.28 L 9.39 10.92 A 14.4 14.4 0 0 1 7.49 12.30 L 3.98 8.07 A 9 9 0 0 1 2.78 8.56 A 9 9 0 0 1 1.52 8.87 L 1.17 14.35 A 14.4 14.4 0 0 1 -1.17 14.35 L -1.52 8.87 A 9 9 0 0 1 -2.78 8.56 A 9 9 0 0 1 -3.98 8.07 L -7.49 12.30 A 14.4 14.4 0 0 1 -9.39 10.92 L -6.44 6.28 A 9 9 0 0 1 -7.28 5.29 A 9 9 0 0 1 -7.97 4.19 L -13.29 5.55 A 14.4 14.4 0 0 1 -14.01 3.32 L -8.91 1.30 A 9 9 0 0 1 -9.00 0.00 A 9 9 0 0 1 -8.91 -1.30 L -14.01 -3.32 A 14.4 14.4 0 0 1 -13.29 -5.55 L -7.97 -4.19 A 9 9 0 0 1 -7.28 -5.29 A 9 9 0 0 1 -6.44 -6.28 L -9.39 -10.92 A 14.4 14.4 0 0 1 -7.49 -12.30 L -3.98 -8.07 A 9 9 0 0 1 -2.78 -8.56 Z M 3.4 0 A 3.4 3.4 0 1 0 -3.4 0 A 3.4 3.4 0 1 0 3.4 0 Z'/%3E%3C/svg%3E");
+}
+
+.modules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: var(--s5);
+  padding: 0 var(--s6);
+}
+.module {
+  margin: 0;
+  padding: var(--s4) var(--s5) var(--s5);
+  border: 1px solid var(--brass-edge);
+  border-top: 4px solid var(--brass);
+  border-radius: var(--r-sm);
+  background:
+    var(--rivet) left 5px top 5px / 8px 8px no-repeat,
+    var(--rivet) right 5px top 5px / 8px 8px no-repeat,
+    var(--rivet) left 5px bottom 5px / 8px 8px no-repeat,
+    var(--rivet) right 5px bottom 5px / 8px 8px no-repeat,
+    var(--grain),
+    linear-gradient(180deg, #33281f, var(--iron));
+  box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.7);
+  display: grid;
+  gap: var(--s3);
+  align-content: start;
+}
+/* A stage that's switched off: no rivets, a dashed edge, just the outline. */
+.module[data-off] {
+  border-style: dashed;
+  border-top: 4px solid var(--brass-lo);
+  background: rgba(20, 14, 10, 0.7);
+  box-shadow: none;
+}
+.module legend {
+  float: left; /* keep legend inside the grid box */
+  width: 100%;
+  padding: 0;
+  font-family: var(--font-head);
+  font-size: var(--step-1);
+  color: var(--brass);
+}
+.module-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }
+.module .blurb-sm { color: var(--ink-muted); font-size: var(--step--1); }
+.param { display: grid; gap: 0; }
+.param-top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); }
+.param-top label { font-size: var(--step--1); }
+.param .pin-note { display: none; font-size: var(--step--1); color: var(--brass); font-style: italic; }
+.param[data-pinned] .pin-note { display: inline; }
+.param .unpin { display: none; }
+.param[data-pinned] .unpin { display: inline-flex; justify-self: start; }
+
+.preset-tools { padding: var(--s6); }
+.preset-tools-row { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s2) var(--s3); }
+.preset-tools-row .field { flex: 1 1 220px; max-width: 320px; }
+#save-error { margin-top: var(--s2); color: var(--ember); }
+
+/* ---------- Footer ---------- */
+.footer {
+  display: grid;
+  gap: var(--s4);
+  margin-top: var(--s7);
+  padding: var(--s5) var(--s6) 0;
+  border-top: 3px double var(--brass-lo);
+  color: var(--ink-muted);
+}
+.panic strong { color: var(--ink); }
+.setup summary { cursor: pointer; color: var(--ink); width: fit-content; }
+.setup-body { max-width: 70ch; display: grid; gap: var(--s3); margin-top: var(--s3); }
+.setup h3 { font: 400 var(--step-1) var(--font-head); color: var(--brass); margin-top: var(--s2); }
+.setup ol { padding-left: 1.4em; display: grid; gap: var(--s2); margin: 0; }
+.footer .switch { color: var(--ink); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 860px) {
+  body { padding-inline: var(--s3); }
+  .faceplate { grid-template-columns: minmax(0, 1fr); }
+  .faceplate > section { padding: var(--s5); }
+  .character-section { border-left: 0; border-top: 1px solid var(--hairline); }
+  .strip { grid-template-columns: 1fr; padding-inline: var(--s4); }
+  .modules, .preset-tools, .advanced > summary { padding-inline: var(--s4); }
+  .footer { padding-inline: var(--s4); }
+  .meter { grid-template-columns: 7.5em 1fr 4em; }
+}
+/* Phones: each tube gets its own full-width row under its label and reading. */
+@media (max-width: 480px) {
+  .meter { grid-template-columns: 1fr auto; row-gap: var(--s1); }
+  .meter-bar { grid-column: 1 / -1; grid-row: 2; }
+  .meters { gap: var(--s3); }
+}
+
+/* ---------- Motion (opt-in): every movement answers something ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .btn { transition: transform 90ms var(--ease-out), box-shadow 90ms var(--ease-out), filter var(--dur-fast) var(--ease-out); }
+  .chips label { transition: border-color var(--dur-fast) var(--ease-out); }
+  .chips label::before, .chips label::after { transition: transform var(--dur-spring) var(--ease-spring); }
+  .chips input:checked + label { animation: stamp 280ms var(--ease-out); }
+  @keyframes stamp {
+    0% { transform: scale(0.95); }
+    60% { transform: scale(1.02); }
+    100% { transform: scale(1); }
+  }
+  input[role="switch"]::before { transition: transform 320ms var(--ease-spring); }
+
+  /* The needle springs to keyboard and preset changes; dragging stays direct. */
+  .knob.ready .needle,
+  .knob.ready .gear-spin { transition: transform var(--dur-spring) var(--ease-spring); }
+  .knob.dragging .needle,
+  .knob.dragging .gear-spin { transition: none; }
+
+  .advanced > summary::before, .engine > summary::before { transition: transform 380ms var(--ease-spring); }
+
+  /* Sound in the pipes: the flow runs and the valve wheel turns. */
+  .pipe, .pipe-valve { transition: filter var(--dur-warm) var(--ease-out); }
+  .pipe::after { transition: opacity var(--dur-warm) var(--ease-out); }
+  .pipeline[data-flow="on"] .pipe::after { animation: flow 0.7s linear infinite; }
+  .pipeline[data-flow="on"] .pipe-valve { animation: valve 6s linear infinite; }
+  @keyframes flow { to { background-position: 14px 0; } }
+  @keyframes valve { to { transform: rotate(360deg); } }
+  [data-state="waiting"] .lamp { animation: wait 1.6s ease-in-out infinite alternate; }
+  @keyframes wait { from { filter: brightness(0.6); } to { filter: brightness(1.15); } }
+
+  /* The one orchestrated moment: the filament warms up and the valve vents
+     steam when listening starts. */
+  [data-state="live"] .lamp, [data-state="preview"] .lamp { animation: warm var(--dur-warm) var(--ease-out); }
+  @keyframes warm {
+    from { box-shadow: 0 0 0 0 transparent; filter: brightness(0.35) saturate(0.5); }
+    to { filter: brightness(1) saturate(1); }
+  }
+  .power:has([data-state="live"]) .steam i { animation: puff 1.9s var(--ease-out) both; }
+  .power:has([data-state="live"]) .steam i:nth-child(2) { animation-delay: 0.16s; --dx: -22px; }
+  .power:has([data-state="live"]) .steam i:nth-child(3) { animation-delay: 0.32s; --dx: 20px; }
+  @keyframes puff {
+    0% { opacity: 0; transform: translate(0, 0) scale(0.3); }
+    22% { opacity: 0.95; }
+    100% { opacity: 0; transform: translate(var(--dx, 4px), -70px) scale(2.3); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+@media (forced-colors: active) {
+  .btn, .chips label, .module, .notice, .scope, .faceplate, .meter-bar, kbd, input[role="switch"], .pipe-plate { background-image: none; }
+  .pipe { background: CanvasText; }
+  .pipe-valve, .engine > summary::before, .advanced > summary::before { background: CanvasText; }
+  .faceplate::before, .faceplate::after, .chips label::before, .chips label::after, .steam, .works, .meter-bar::after { display: none; }
+  .wordmark { background: none; -webkit-text-fill-color: CanvasText; filter: none; }
+  .knob-arc { stroke: Highlight; }
+  .meter-fill { background: Highlight; }
+  input[role="switch"]::before { background: ButtonText; width: 6px; left: 23px; }
+  input[role="switch"]:checked::before { background: Highlight; }
+  .chips input:checked + label { border: 3px solid Highlight; }
+}

@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900">
+  <!-- A faint patent drawing behind the apparatus. Decorative only. -->
+  <g fill="#e9d6a8" opacity="0.055" font-family="Gabriola, 'Palatino Linotype', serif" font-size="34">
+    <text x="470" y="200">Appareil Malfezier pour adoucir les voix trop nettes,</text>
+    <text x="520" y="248">les claquements de lèvres, la salive et les sifflantes.</text>
+    <text x="610" y="566">Le cadran règle la douceur ; les rouages font le reste.</text>
+    <text x="660" y="614">Tournez doucement, jusqu’à ce que le bruit ne gêne plus.</text>
+    <text x="48" y="826">Breveté pour l’oreille fatiguée.</text>
+    <text x="420" y="874">Les P et les S passent par le cylindre, et ressortent plus ronds.</text>
+  </g>
+
+  <g fill="none" stroke="#c9a25a" stroke-width="1.2" opacity="0.13">
+    <!-- Fig. 1: the gauge in section, with construction lines -->
+    <circle cx="930" cy="300" r="150"/>
+    <circle cx="930" cy="300" r="118"/>
+    <circle cx="930" cy="300" r="12"/>
+    <path d="M 760 300 H 1100 M 930 130 V 470" stroke-dasharray="10 6 2 6"/>
+    <path d="M 930 300 L 1015 205"/>
+    <path d="M 1036 194 L 1110 140 H 1150"/>
+    <path d="M 812 395 L 760 440 H 720"/>
+    <path d="M 1030 410 L 1080 470"/>
+    <circle cx="1036" cy="194" r="3"/>
+    <circle cx="812" cy="395" r="3"/>
+    <circle cx="1030" cy="410" r="3"/>
+
+    <!-- Fig. 2: piping with a pressure box, after a valve schematic -->
+    <path d="M 30 230 H 230 V 300 H 360 M 230 230 V 170 H 330"/>
+    <path d="M 60 230 V 270 M 60 270 C 60 300, 100 300, 100 270 V 230"/>
+    <rect x="360" y="282" width="40" height="36"/>
+    <circle cx="230" cy="230" r="4"/>
+    <circle cx="230" cy="300" r="4"/>
+    <circle cx="330" cy="170" r="8"/>
+    <path d="M 322 170 H 338 M 330 162 V 178"/>
+
+    <!-- Fig. 3: an airship, in elevation -->
+    <ellipse cx="330" cy="560" rx="170" ry="62"/>
+    <ellipse cx="330" cy="560" rx="170" ry="34"/>
+    <ellipse cx="330" cy="560" rx="170" ry="10"/>
+    <path d="M 220 513 V 607 M 330 498 V 622 M 440 513 V 607"/>
+    <path d="M 160 548 L 118 520 V 600 L 160 572"/>
+    <path d="M 270 620 L 292 668 M 390 620 L 368 668 M 330 622 V 668"/>
+    <rect x="282" y="668" width="96" height="26" rx="4"/>
+    <path d="M 500 560 L 540 560" stroke-dasharray="4 4"/>
+
+    <!-- Compass rose -->
+    <circle cx="1060" cy="760" r="56"/>
+    <circle cx="1060" cy="760" r="40" stroke-dasharray="2 5"/>
+    <path d="M 1060 690 L 1070 760 L 1060 830 L 1050 760 Z M 990 760 L 1060 750 L 1130 760 L 1060 770 Z"/>
+
+    <!-- Construction lines across the sheet -->
+    <path d="M 0 470 H 1200" stroke-dasharray="2 10" opacity="0.7"/>
+    <path d="M 560 0 V 900" stroke-dasharray="2 10" opacity="0.7"/>
+  </g>
+
+  <g fill="#c9a25a" opacity="0.15" font-family="'Sitka Text', Constantia, Georgia, serif" font-style="italic" font-size="22">
+    <text x="1156" y="136">A</text>
+    <text x="700" y="446">B</text>
+    <text x="1086" y="490">C</text>
+    <text x="18" y="216">T</text>
+    <text x="218" y="160">M</text>
+    <text x="350" y="160">O</text>
+    <text x="408" y="276">P</text>
+    <text x="96" y="318">F</text>
+    <text x="300" y="726">Fig. 3.</text>
+    <text x="890" y="500">Fig. 1.</text>
+    <text x="1053" y="684">N</text>
+  </g>
+</svg>

@@ -1,0 +1,17 @@
+{
+  "name": "audio-malfezier-poc",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Malfezier: tunable distortion that takes the crunch out of over-crisp system audio (lip smacks, clicks, sibilance).",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "serve": "node server.mjs --no-open",
+    "test": "node --test \"test/*.test.js\"",
+    "make-clip": "node scripts/make-test-clip.mjs"
+  }
+}

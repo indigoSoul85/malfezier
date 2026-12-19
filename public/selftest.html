@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Malfezier self-test</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    main { padding: var(--s6) 0; display: grid; gap: var(--s4); max-width: 900px; }
+    table { border-collapse: collapse; width: 100%; background: var(--iron); border-radius: var(--r-md); overflow: hidden; }
+    th, td { text-align: left; padding: var(--s2) var(--s4); border-bottom: 1px solid var(--hairline); font-variant-numeric: tabular-nums; }
+    .pass { color: var(--verdigris); }
+    .fail { color: var(--ember); }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <h1 class="wordmark">Self-test</h1>
+    <p class="hint">Renders the synthetic test clip through the real engine and AudioWorklets (OfflineAudioContext) and checks the mouth-noise numbers. <a href="./">Back to Malfezier</a></p>
+    <p id="summary" role="status">Running…</p>
+    <table>
+      <caption class="visually-hidden">Self-test results</caption>
+      <thead><tr><th scope="col">Check</th><th scope="col">Measured</th><th scope="col">Needs</th><th scope="col">Result</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </main>
+  <script type="module">
+    import { createEngine } from './app/engine.js';
+    import { makeMouthyClip } from './app/testclip.js';
+    import { PRESETS, MODULES } from './app/presets.js';
+    import { resolve, toEngineParams } from './app/macro.js';
+    import { MOUTH_DEFAULTS, LOOKAHEAD_MS } from './dsp/mouth-tamer.js';
+    import { LR4 } from './dsp/biquad.js';
+
+    const FS = 48000;
+    const clip = makeMouthyClip({ sampleRate: FS });
+    const N = clip.channels[0].length;
+    const db = (x) => 20 * Math.log10(Math.max(x, 1e-12));
+    const idx = (t) => Math.round(t * FS);
+    const peak = (b, a, e) => { let p = 0; for (let i = a; i < e; i++) p = Math.max(p, Math.abs(b[i])); return p; };
+    const rms = (b, a = 0, e = b.length) => { let s = 0; for (let i = a; i < e; i++) s += b[i] * b[i]; return Math.sqrt(s / Math.max(1, e - a)); };
+    const hi = (b) => new LR4('highpass', 3000, FS).processBlock(b);
+
+    function params(preset, amount, only) {
+      const p = toEngineParams(preset, resolve(preset, amount));
+      if (only !== undefined) for (const m of MODULES) p[m.id].on = only.includes(m.id);
+      return p;
+    }
+
+    async function render(p, { inputGain = 1, volumeDb = 0, rotate = true, source = clip.channels } = {}) {
+      const len = source[0].length;
+      const oc = new OfflineAudioContext(2, len + FS / 10, FS);
+      const e = await createEngine(oc);
+      e.setParams(p, { immediate: true });
+      e.setVolume(volumeDb, { immediate: true });
+      e.setBypass(false, { immediate: true });
+      e.input.gain.value = inputGain;
+      if (!rotate) e.limiter.parameters.get('rotate').value = 0;
+      const buf = oc.createBuffer(2, len, FS);
+      source.forEach((d, c) => buf.copyToChannel(d, c));
+      const src = new AudioBufferSourceNode(oc, { buffer: buf });
+      src.connect(e.input);
+      e.output.connect(oc.destination);
+      src.start();
+      const out = await oc.startRendering();
+      return out.getChannelData(0);
+    }
+
+    const results = [];
+    const check = (name, value, need, ok, unit = 'dB') =>
+      results.push({ name, value: Number(value.toFixed(2)), need, unit, ok });
+
+    try {
+      const base = PRESETS[0];
+      const dryP = params(base, 0, []);
+      const mouthP = params(base, 0, ['mouth']);
+      Object.assign(mouthP.mouth, MOUTH_DEFAULTS);
+
+      const [dry, wet, full] = await Promise.all([render(dryP), render(mouthP), render(params(base, 60))]);
+      const L = Math.round((LOOKAHEAD_MS / 1000) * FS); // Mouth Tamer lookahead
+
+      // Latency of the all-off chain vs the source (limiter look-ahead). Matched
+      // on the high band: the phase rotator delays only the lows, by a few ms.
+      const hs = hi(clip.channels[0]), hd = hi(dry), hw = hi(wet);
+      let best = 0, bestLag = 0;
+      for (let lag = 0; lag < 600; lag++) {
+        let s = 0;
+        for (let i = idx(1.27); i < idx(1.33); i++) s += hs[i] * hd[i + lag];
+        if (s > best) { best = s; bestLag = lag; }
+      }
+      check('Chain latency with all stages off (limiter look-ahead)', (bestLag / FS) * 1000, '< 10 ms', bestLag / FS < 0.01, 'ms');
+      const worstClick = Math.min(...clip.events.clicks.map((c) => {
+        const a = idx(c.start) + bestLag, e = idx(c.end + 0.003) + bestLag;
+        return db(peak(hd, a, e) / peak(hw, a + L, e + L));
+      }));
+      check('Worst click, high-band peak reduction (Mouth Tamer defaults)', worstClick, '≥ 9 dB', worstClick >= 9);
+
+      const worstSib = Math.min(...clip.events.sibilants.map((s) => {
+        const a = idx(s.start + 0.03) + bestLag, e = idx(s.end - 0.02) + bestLag;
+        return db(rms(dry, a, e) / rms(wet, a + L, e + L));
+      }));
+      check('Worst sibilant, RMS reduction', worstSib, '≥ 6 dB', worstSib >= 6);
+
+      const lo = (b) => new LR4('lowpass', 150, FS).processBlock(b);
+      const ld = lo(dry), lw = lo(wet);
+      const worstPop = Math.min(...clip.events.plosives.map((p) => {
+        const a = idx(p.start) + bestLag, e = idx(p.end) + bestLag;
+        return db(peak(ld, a, e) / peak(lw, a + L, e + L));
+      }));
+      check('Worst "P" plosive, low-end thump reduction', worstPop, '≥ 10 dB', worstPop >= 10);
+
+      // A loud P (+10 dB hot, Mouth Tamer off) through Saturation alone: the
+      // peak must be rounded by the curve, not flattened at the shaper's edge.
+      // (A clean, unclipped peak stays within 0.05% for ~8 samples; the old
+      // flat-clipping shaper held it for ~60.)
+      const hot = await render(params(base, 100, ['sat']), { inputGain: 3.2, rotate: false });
+      let worstPlateau = 0;
+      for (const p of clip.events.plosives) {
+        const a = idx(p.start) + bestLag, e = idx(p.end) + bestLag;
+        const top = peak(hot, a, e);
+        let run = 0, longest = 0;
+        for (let i = a; i < e; i++) {
+          run = Math.abs(hot[i]) > top * 0.9995 ? run + 1 : 0;
+          longest = Math.max(longest, run);
+        }
+        worstPlateau = Math.max(worstPlateau, longest);
+      }
+      check('Loud "P" through Saturation: longest flat-topped run', worstPlateau, '≤ 16 samples (hard clip ≈ 60)', worstPlateau <= 16, 'samples');
+
+      const va = idx(0.6) + bestLag, ve = idx(0.8) + bestLag;
+      const voiced = db(rms(wet, va + L, ve + L) / rms(dry, va, ve));
+      check('Clean vowel, level change', voiced, '|x| < 0.5 dB', Math.abs(voiced) < 0.5);
+
+      const finite = full.every(Number.isFinite);
+      const fullPeak = peak(full, 0, full.length);
+      check('Soft Focus at 60: output peak', db(fullPeak), '≤ 0 dBFS, no NaN', finite && fullPeak <= 1.0);
+
+      // The *voice* should stay at the same loudness while you turn the dial,
+      // so A/B is honest. Measured on clean vowels: removing the clicks and
+      // pops is supposed to lower the level of those moments.
+      const vowels = [[0.55, 0.8], [1.7, 1.9], [3.45, 3.75], [4.15, 4.65], [4.95, 5.35]];
+      const vowelRms = (b, lag) => {
+        let s = 0, n = 0;
+        for (const [t0, t1] of vowels) for (let i = idx(t0) + lag; i < idx(t1) + lag; i++) { s += b[i] * b[i]; n++; }
+        return Math.sqrt(s / n);
+      };
+      const ref = vowelRms(clip.channels[0], 0);
+      let worst = { level: 0, where: '' };
+      for (const p of PRESETS) {
+        for (const amt of [0, 50, 100]) {
+          const out = await render(params(p, amt));
+          const lv = db(vowelRms(out, bestLag + L) / ref);
+          if (Math.abs(lv) > Math.abs(worst.level)) worst = { level: lv, where: `${p.name} at ${amt}` };
+        }
+      }
+      check(`Worst voice level change across all presets (${worst.where})`, worst.level, 'within ±3 dB', Math.abs(worst.level) <= 3);
+
+      // Output volume: louder must stay clean.
+      const loud = await render(params(base, 40), { volumeDb: 18 });
+      const loudPeak = db(peak(loud, 0, loud.length));
+      check('Soft Focus with Output volume at +18 dB: highest sample', loudPeak, '≤ −1 dBFS', loudPeak <= -0.99, 'dBFS');
+      const atZero = await render(params(base, 40));
+      const louder = db(vowelRms(loud, bestLag + L) / vowelRms(atZero, bestLag + L));
+      check('Voice loudness gained by +18 dB of Output volume', louder, '≥ 8 dB', louder >= 8);
+
+      const bassN = FS * 2;
+      const bass = new Float32Array(bassN);
+      for (let i = 0; i < bassN; i++) bass[i] = 2.5 * Math.sin((2 * Math.PI * 60 * i) / FS); // ~9 dB over
+      const bassOut = await render(params(base, 0, []), { source: [bass, bass] });
+      const goertzel = (b, f, a, e) => {
+        const w = (2 * Math.PI * f) / FS;
+        let re = 0, im = 0;
+        for (let i = a; i < e; i++) { re += b[i] * Math.cos(w * i); im -= b[i] * Math.sin(w * i); }
+        return Math.hypot(re, im);
+      };
+      let harm = 0;
+      for (let k = 2; k <= 10; k++) harm += goertzel(bassOut, 60 * k, idx(0.5), idx(1.9)) ** 2;
+      const thd = (100 * Math.sqrt(harm)) / goertzel(bassOut, 60, idx(0.5), idx(1.9));
+      check('60 Hz bass limited by 9 dB: distortion (THD)', thd, '< 1 %', thd < 1, '%');
+    } catch (err) {
+      results.push({ name: `Error: ${err.message}`, value: NaN, need: '', unit: '', ok: false });
+      console.error(err);
+    }
+
+    const rows = document.getElementById('rows');
+    for (const r of results) {
+      const tr = document.createElement('tr');
+      for (const [text, cls] of [[r.name], [Number.isNaN(r.value) ? '–' : `${r.value} ${r.unit}`], [r.need], [r.ok ? 'Pass' : 'Fail', r.ok ? 'pass' : 'fail']]) {
+        const td = document.createElement('td');
+        td.textContent = text;
+        if (cls) td.className = cls;
+        tr.append(td);
+      }
+      rows.append(tr);
+    }
+    const allOk = results.length > 0 && results.every((r) => r.ok);
+    document.getElementById('summary').textContent = allOk ? `All ${results.length} checks passed.` : `${results.filter((r) => !r.ok).length} of ${results.length} checks failed.`;
+    document.body.dataset.result = allOk ? 'pass' : 'fail';
+    console.log('MALFEZIER_SELFTEST', JSON.stringify({ allOk, results }));
+  </script>
+</body>
+</html>
