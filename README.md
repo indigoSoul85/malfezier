@@ -29,7 +29,7 @@ Chrome silences the tab itself, so you hear only the softened version. No Window
    - *Calls only*: in the classic *Sound* control panel (`mmsys.cpl`), set the cable as the *Default Communication Device*, or pick it as the speaker inside Teams, Zoom or Discord.
 3. Press **Start listening** and allow audio access. Chrome calls this "microphone" access; it's how Chrome reaches the cable. Malfezier suggests the cable's other end (**CABLE Output**) as the input and your speakers as the output. Both are yours to change.
 
-If the cable is your Windows output, the taskbar volume now controls the cable. Set your real speakers' own volume under *Settings › System › Sound › All sound devices*.
+If the cable is your Windows output, the taskbar volume now controls the cable, not your speakers. Leave it at 100% and set your speakers' own volume under *Settings › System › Sound › All sound devices*, or you only get part of their range.
 
 > **Sound gone?** If Windows plays into a cable and the Malfezier tab is closed, press **Win+Ctrl+V** and pick your speakers to switch back.
 
@@ -42,9 +42,9 @@ If the cable is your Windows output, the taskbar volume now controls the cable. 
 | **Hear original** | A/B comparison. **Hold Space** to hear the untouched audio, or press **B** to switch. It crossfades so it doesn't click. You can turn off the shortcuts in the footer. |
 | **What's being taken off** | The original spectrum against what you hear. The hatched area is what was removed. |
 | **Mouth noise removed** | How hard the Mouth Tamer is ducking clicks, P/B pops and "s" sounds right now. |
-| **Output volume** and **Peak limiting** | Turn the volume up as far as you like: the output stage keeps every peak under −1 dBFS without crackling. The *Peak limiting* meter shows how hard it is working. Past about 6 dB the voice is already as loud as it can get, and the page says *Maxed out*. Raise your speakers' own volume in Windows from there. |
+| **Output volume** and **Peak limiting** | 0 dB is as loud as the original, whatever the dial and the preset. Turn it up (to +24 dB) for a quiet source: the output stage keeps every peak under −0.3 dBFS without crackling. The *Peak limiting* meter shows how hard it is working. Past about 6 dB the voice is already as loud as it can get, and the page says *Maxed out*. Raise your speakers' own volume in Windows from there. |
 | **Sound path** | *Listen to*: a browser tab, any virtual cable, or any other input. *Play through*: any output, including the system default and a second cable (to feed a recorder, say). The pipe diagram shows the route, and runs while sound is passing. The only route refused is the other end of the cable being listened to, because that would loop. If the system default later becomes that cable, Malfezier moves to your speakers and says so. |
-| **Engine room** | *Sample rate*: match the output device (the default), or 44.1, 48, 88.2 or 96 kHz. *Buffering*: shortest delay, balanced, or steadiest. *Start listening when this page opens* resumes a cable or device on its own. |
+| **Engine room** | *Sample rate*: match the output device (the default), or 44.1, 48, 88.2 or 96 kHz. *Buffering*: shortest delay, balanced, or steadiest (more sound held in reserve). *Start listening when this page opens* resumes a cable or device on its own. |
 | **Try it on a sample** | Play the built-in test clip (synthetic vowels, lip smacks, P pops and sibilants) or any audio file through the same settings. You don't need a cable for this. |
 | **Fine-tune each stage** | Per-stage switches and sliders. Moving a slider *holds* that value, so the dial stops moving it. "Follow the dial again" releases it. Save, export or import presets as JSON. |
 
@@ -53,12 +53,14 @@ Settings, devices and your presets are remembered in the browser. If a cable or 
 ## How it works
 
 ```
-source ───────► input ─┬─► dry ───────────────────────────────────────────┐ (Hear original)
-                       └─► Mouth Tamer ► Compressor ► Saturation ► Lo-fi ─┬─► Tone ► Wobble ► Smear ─► wet
-                                                              Noise bed ─┘                              ▼
+source ► intake ─┬─► dry ───────────────────────────────────────────────────────────────────────────┐ (Hear original)
+                 └─► governor ► Mouth Tamer ► Compressor ► Saturation ► Lo-fi ─┬─► Tone ► Wobble ► Smear ► level match ─► wet
+                                                                   Noise bed ─┘                                          ▼
                                                                    mix ► volume ► phase rotator ► limiter ► your speakers
 ```
 
+- **Intake** (worker + AudioWorklet): captured sound arrives in 10 ms packets, now and then late, and on the cable's own clock rather than your speakers'. The browser's standard input node keeps no reserve, so a late packet becomes a tick, and so does the slow drift between the two clocks. The intake holds about 30 ms (more with steadier buffering, and more by itself if packets come later than that) and reads it a few parts per million faster or slower to keep it there. Browsers that can't hand over raw audio get the standard node.
+- **Governor and level match** (AudioWorklets): every stage below reacts to level, and the presets were tuned on a voice around −22 dBFS. The governor brings any source to that level, and the level match gives it back its own. So the dial does the same thing to a quiet call and a loud video, a loud source isn't crushed or distorted, and the whole volume range comes out the other end. Without them, a voice 24 dB louder came out only 10 dB louder.
 - **Mouth Tamer** (AudioWorklet): the core feature. It splits the audio into three bands with Linkwitz-Riley crossovers at about 150 Hz and 3 kHz, so the bands sum back to the original. Everything is ducked with a 5 ms lookahead, so the correction lands before the sound does.
   - **Clicks and smacks**: a fast envelope of the top band is compared with a slow one. Only the top band is ducked.
   - **Sibilance**: 5–9 kHz energy is compared with the whole signal. Only the top band is ducked.
@@ -67,10 +69,10 @@ source ───────► input ─┬─► dry ────────�
 - **Compressor, Tone, Wobble, Smear**: native Web Audio nodes. Tone comes *after* the distortion stages, so it band-limits the harmonics and hiss they add, the way a phone line or radio speaker would.
 - **Saturation**: a tanh waveshaper with 4× oversampling. The curve covers ±4 (+12 dB of headroom), so loud peaks such as a P pop bend smoothly instead of hard-clipping at the edge of the shaper.
 - **Lo-fi and Noise bed**: AudioWorklets. The noise bed can follow the speech level, so it masks mouth sounds without hissing in silence.
-- **Level-neutral by design**: make-up gains cancel Web Audio's hidden compressor make-up and compensate for band-limiting and saturation. Turning the dial changes the *character*, not just the volume, which keeps A/B comparisons honest. The self-test enforces ±3 dB across all presets.
-- **Output stage** (AudioWorklet), always on:
-  - **Phase rotator**: four all-pass filters at 350 Hz. A voice's waveform is spiky because each glottal pulse lines its harmonics up, so its peaks sit far above its average level. The all-passes leave every frequency at the same level but shift the low harmonics by a few milliseconds, which spreads the spikes out. On the test voices that's 3.7–5.3 dB lower peaks with the same loudness, so the voice can go that much louder before anything is limited. Broadcast voice processors use the same trick.
-  - **Look-ahead limiter**: it sees each peak 5 ms early and lowers the gain along a smooth curve that arrives just in time, so nothing ever crosses −1 dBFS. After a peak it holds the gain for 15 ms, longer than half a bass cycle, and then releases over about 120 ms. It never rides individual waveform cycles, which is what made the old limiter crackle when pushed. A 60 Hz tone limited by 9 dB comes out with no measurable distortion (the old one: 1.2%).
+- **Level-neutral by design**: make-up gains cancel Web Audio's hidden compressor make-up and compensate for band-limiting and saturation, and the level match takes care of the rest. Turning the dial changes the *character*, not the volume, which keeps A/B comparisons honest. The self-test enforces ±2 dB across all presets.
+- **Output stage** (AudioWorklet). Up to 0 dB of volume it only steps in when something wouldn't fit, and *Hear original* passes through sample for sample:
+  - **Phase rotator**, when the volume is above 0 dB: four all-pass filters at 350 Hz. A voice's waveform is spiky because each glottal pulse lines its harmonics up, so its peaks sit far above its average level. The all-passes leave every frequency at the same level but shift the low harmonics by a few milliseconds, which spreads the spikes out. On the test voices that's 3.7–5.3 dB lower peaks with the same loudness, so the voice can go that much louder before anything is limited. Broadcast voice processors use the same trick.
+  - **Look-ahead limiter**: it sees each peak 5 ms early and lowers the gain along a smooth curve that arrives just in time, so nothing ever crosses −0.3 dBFS. That includes the peaks *between* samples, which the sound card's smooth curve can push above the samples themselves. After a peak it holds the gain for 15 ms, longer than half a bass cycle, and then releases over about 120 ms. It never rides individual waveform cycles, which is what made the old limiter crackle when pushed. A 60 Hz tone limited by 9 dB comes out with no measurable distortion (the old one: 1.2%).
 
 The DSP lives in `public/dsp/` as plain JS classes. The AudioWorklets (`public/worklets/`) are thin wrappers around them, so the same code is unit-tested in Node.
 
@@ -85,18 +87,19 @@ npm run make-clip  # writes test/fixtures/mouthy.wav
 
 The server uses port 5173. If another copy is already running there, `start.cmd` just opens it. If a different program holds the port, it moves to the next free one up to 5182 (settings are remembered per port). Choose a port yourself with `npm start -- --port=5200` or the `PORT` environment variable.
 
-Open <http://127.0.0.1:5173/selftest.html> to render the test clip through the **real** engine and worklets (OfflineAudioContext). It checks click and sibilance reduction, voice preservation, latency, and loudness across every preset.
+Open <http://127.0.0.1:5173/selftest.html> to render the test clip through the **real** engine and worklets (OfflineAudioContext). It checks click and sibilance reduction, voice preservation, latency, loudness across every preset, the volume range, and distortion on loud sources.
 
 | Path | Role |
 |---|---|
 | `server.mjs` | Zero-dependency static server, loopback only |
 | `public/app/engine.js` | The Web Audio graph (works on live and offline contexts) |
+| `public/app/intake.js`, `intake-worker.js` | Brings captured sound into the graph without dropouts |
 | `public/app/presets.js`, `macro.js` | Parameter table, presets, dial interpolation, preset sanitizing |
 | `public/app/devices.js` | Device discovery, virtual-cable detection, tab capture, feedback guard |
 | `public/app/ui.js`, `main.js` | Interface and app wiring |
 | `public/app/gears.js` | Gear outlines and meshing for the gauge and the masthead gear train |
 | `public/styles.css`, `public/patent.svg` | The steampunk look: brass, stitched leather, parchment chart, patent-drawing backdrop |
-| `public/dsp/*` | Pure DSP: biquads, Mouth Tamer, lo-fi, noise, phase rotator, limiter |
+| `public/dsp/*` | Pure DSP: biquads, intake, governor and level match, Mouth Tamer, lo-fi, noise, phase rotator, limiter |
 
 ## Troubleshooting
 
@@ -106,10 +109,10 @@ Open <http://127.0.0.1:5173/selftest.html> to render the test clip through the *
 - **A tab plays twice**: share a single tab, not a window or screen. Only a tab can be silenced at its source.
 - **Output list shows "(would loop back)"**: that output is the other end of the cable being listened to. Every other output, other cables included, is allowed.
 - **"Click anywhere to start the sound"**: Chrome holds sound back on a page that hasn't been clicked yet. This shows after an automatic start.
-- **Crackles or dropouts**: open *Engine room* and choose steadier buffering. If they build up over time, the cable and your sound card are drifting apart: set both cable endpoints to the same rate as your speakers in the classic Sound control panel. Drift compensation isn't built yet.
-- **Not loud enough**: first make sure your real speakers' own volume is up. With a cable as the Windows output, the taskbar volume controls the cable, not your speakers. Then turn up *Output volume* until *Peak limiting* shows a few dB. If the page says *Maxed out*, more Output volume won't help; the speakers' own volume will.
+- **Crackles or dropouts**: open *Engine room* and choose steadier buffering. Malfezier keeps the cable and your speakers in step by itself, so they don't need the same sample rate, but giving them the same one in the classic Sound control panel saves Windows a conversion.
+- **Not loud enough**: first make sure your real speakers' own volume is up. With a cable as the Windows output, the taskbar volume controls the cable, not your speakers: leave that at 100%. Then turn up *Output volume* until *Peak limiting* shows a few dB. If the page says *Maxed out*, more Output volume won't help; the speakers' own volume will.
 - **P pops still come through**: open *Fine-tune each stage* and raise *Pop softening* or *Pop sensitivity* in the Mouth Tamer.
-- **Delay**: the page shows the estimated delay while listening, usually a few tens of milliseconds. For video, that can put lips slightly out of sync.
+- **Delay**: the page shows the estimated delay while listening, usually around a tenth of a second. For video, that can put lips slightly out of sync.
 
 Best in Chrome or Edge 110 or newer. Browsers that can't choose an output device play through the system default. Written for Windows; the cable names it recognises include macOS ones.
 

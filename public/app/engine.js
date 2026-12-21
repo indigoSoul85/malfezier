@@ -1,13 +1,19 @@
 // The Malfezier audio graph. Works on any BaseAudioContext (live or Offline).
 //
-// input ─┬─► dry ──────────────────────────────────────────────────┐
-//        └─► mouth ► comp ► sat ► lofi ─┬─► tone ► wobble ► smear ─► wet ─┤
-//                                       └─► noise ─┘                       ▼
-//                                     mix ► volume ► phase rotator + limiter ► output
+// input ─┬─► dry ───────────────────────────────────────────────────────────────────────────┐
+//        └─► governor ► mouth ► comp ► sat ► lofi ─┬─► tone ► wobble ► smear ► match ► wet ─┤
+//                                                  └─► noise ─┘                             ▼
+//                                          mix ► volume ► phase rotator + limiter ► output
 //
-// The output stage (one AudioWorklet) spreads out the voice's spiky peaks
-// with all-pass filters, then a 5 ms look-ahead limiter keeps every sample
-// under −1 dBFS without ever riding individual waveform cycles.
+// The governor brings any source to the level the stages were tuned for, and
+// the level match gives it back its own: the dial does the same thing to a
+// quiet and a loud source, and neither the character nor the settings cost any
+// of the volume range (see dsp/governor.js).
+//
+// The output stage (one AudioWorklet) is a 5 ms look-ahead limiter that keeps
+// peaks under −0.3 dBFS without ever riding individual waveform cycles. When
+// the volume is turned up past the original's level, all-pass filters first
+// spread out the voice's spiky peaks to make room.
 //
 // Each stage has a processed path and a bypass path, crossfaded on toggle.
 // Tone sits after the distortion stages so it band-limits the harmonics and
@@ -26,7 +32,10 @@ const WOBBLE_BASE = 0.006; // s, centre delay for the wobble LFO
 const qDb = (q) => 20 * Math.log10(q);
 const BUTTER4_Q = [0.5412, 1.3066].map(qDb); // 4th-order Butterworth as two biquads
 const LOFI_FULL_RATE = 47999; // lofi.rate at (or within rounding of) its maximum
-const WORKLETS = ['mouth-tamer', 'lofi', 'noise-bed', 'limiter'];
+const WORKLETS = ['governor', 'mouth-tamer', 'lofi', 'noise-bed', 'limiter'];
+// Delays the browser's own nodes add without saying so (measured).
+const COMP_DELAY = 0.006; // s: DynamicsCompressorNode's look-ahead
+const SHAPER_DELAY = 192; // samples: WaveShaperNode's 4× oversampling filters
 
 const dbToGain = (db) => Math.pow(10, db / 20);
 
@@ -38,6 +47,10 @@ const builtinMakeupDb = (threshold, ratio) => 0.6 * -threshold * (1 - 1 / ratio)
 // typical speech *peak* level: quieter material keeps its loudness, louder
 // material ends up a little denser.
 const COMP_REF_PEAK_DB = -12;
+// At the governor's level a real voice peaks ~6 dB higher than the synthetic
+// one the presets were tuned on (speech is spikier). The compressor and the
+// saturation go by peaks, so they get that much more headroom.
+const PEAK_ROOM_DB = 6;
 
 export async function createEngine(ctx, { workletBase = new URL('../worklets/', import.meta.url) } = {}) {
   await Promise.all(WORKLETS.map((n) => ctx.audioWorklet.addModule(new URL(`${n}.worklet.js`, workletBase))));
@@ -50,6 +63,7 @@ class Engine {
     this.live = typeof OfflineAudioContext === 'undefined' || !(ctx instanceof OfflineAudioContext);
     this.applied = {};
     this.bypassed = false;
+    this.volumeDb = 0;
     this.mouthGr = 0;
     this.mouthLatency = Math.round((LOOKAHEAD_MS / 1000) * ctx.sampleRate);
     this.smearTimer = null;
@@ -61,6 +75,15 @@ class Engine {
     this.input = gain();
     this.preAnalyser = new AnalyserNode(ctx, { fftSize: 4096, smoothingTimeConstant: 0.75 });
     this.input.connect(this.preAnalyser);
+
+    // --- Governor and level match, around all the stages --------------------
+    this.governor = new AudioWorkletNode(ctx, 'governor', { numberOfOutputs: 2, outputChannelCount: [2, 1], ...stereo });
+    this.match = new AudioWorkletNode(ctx, 'level-match', { numberOfInputs: 3, outputChannelCount: [2], ...stereo });
+    // What the match needs has to arrive when the stages' output does.
+    this.restoreDelay = new DelayNode(ctx, { maxDelayTime: 0.1 });
+    this.referenceDelay = new DelayNode(ctx, { maxDelayTime: 0.1 });
+    this.governor.connect(this.restoreDelay, 1).connect(this.match, 0, 1);
+    this.referenceDelay.connect(this.match, 0, 2);
 
     // --- Mouth Tamer -----------------------------------------------------
     this.mouthNode = new AudioWorkletNode(ctx, 'mouth-tamer', { outputChannelCount: [2], ...stereo });
@@ -139,17 +162,20 @@ class Engine {
     this.mix = gain();
     this.noiseSum = gain();
     this.input.connect(this.dry).connect(this.mix);
-    chain(this.input, mouth.input);
-    chain(mouth.output, comp.input);
+    chain(this.input, this.governor, mouth.input);
+    // The match makes up for what the other stages do to the loudness, not for
+    // the noises the Mouth Tamer takes out: those are meant to stay out.
+    mouth.output.connect(this.referenceDelay);
+    chain(mouth.output, gain(dbToGain(-PEAK_ROOM_DB)), comp.input);
     chain(comp.output, sat.input);
-    chain(sat.output, lofi.input);
+    chain(sat.output, gain(dbToGain(PEAK_ROOM_DB)), lofi.input);
     lofi.output.connect(this.noiseSum);
     lofi.output.connect(this.noiseNode); // sidechain for ducking
     this.noiseOn.connect(this.noiseSum);
     chain(this.noiseSum, tone.input);
     chain(tone.output, wobble.input);
     chain(wobble.output, smear.input);
-    chain(smear.output, this.wet, this.mix);
+    chain(smear.output, this.match, this.wet, this.mix);
 
     this.volume = gain(1);
     this.limiter = new AudioWorkletNode(ctx, 'limiter', { outputChannelCount: [2], ...stereo });
@@ -201,6 +227,31 @@ class Engine {
       if (immediate) g.gain.setValueAtTime(v, t);
       else g.gain.setTargetAtTime(v, t, XFADE);
     }
+  }
+
+  /** Delay (s) of the enabled stages between the governor and the level match… */
+  _stageDelay() {
+    return (this.stages.mouth.enabled ? this.mouthLatency / this.ctx.sampleRate : 0) + this._colourDelay();
+  }
+
+  /** …and of those after the Mouth Tamer. */
+  _colourDelay() {
+    const { comp, sat, wobble } = this.stages;
+    return (comp.enabled ? COMP_DELAY : 0)
+      + (sat.enabled ? SHAPER_DELAY / this.ctx.sampleRate : 0)
+      + (wobble.enabled ? WOBBLE_BASE : 0);
+  }
+
+  /**
+   * The output stage steps in only when it has to. Up to 0 dB of volume the
+   * phase rotator stays out, and "Hear original" is the original, sample for
+   * sample. Above that, both work to make the extra loudness fit.
+   */
+  _setOutputStage() {
+    const louder = this.volumeDb > 0;
+    const t = this.ctx.currentTime;
+    this.limiter.parameters.get('rotate').setValueAtTime(louder ? 1 : 0, t);
+    this.limiter.parameters.get('pure').setValueAtTime(this.bypassed && !louder ? 1 : 0, t);
   }
 
   _setIR(seconds) {
@@ -279,12 +330,18 @@ class Engine {
     }
 
     for (const [id, stage] of Object.entries(this.stages)) this._setEnabled(stage, !!p[id]?.on, I);
+    this._set(this.restoreDelay.delayTime, this._stageDelay(), I);
+    this._set(this.referenceDelay.delayTime, this._colourDelay(), I);
+    this.match.port.postMessage({ type: 'retune' });
 
     this.applied = structuredClone(p);
   }
 
+  /** Output volume in dB: 0 is as loud as the source. */
   setVolume(db, { immediate = false } = {}) {
+    this.volumeDb = db;
     this._set(this.volume.gain, dbToGain(db), immediate);
+    this._setOutputStage();
   }
 
   setBypass(bypassed, { immediate = false } = {}) {
@@ -295,6 +352,7 @@ class Engine {
       if (immediate) g.gain.setValueAtTime(v, t);
       else g.gain.setTargetAtTime(v, t, XFADE);
     }
+    this._setOutputStage();
   }
 
   /** Most gain reduction (dB, ≥ 0) the limiter applied since the last call. */
@@ -312,10 +370,7 @@ class Engine {
 
   /** Processing latency added by enabled stages (s), excluding device buffers. */
   processingLatency() {
-    let s = this.limiterLatency / this.ctx.sampleRate;
-    if (this.stages.mouth.enabled) s += this.mouthLatency / this.ctx.sampleRate;
-    if (this.stages.wobble.enabled) s += WOBBLE_BASE;
-    return s;
+    return this._stageDelay() + this.limiterLatency / this.ctx.sampleRate;
   }
 
   /** Total estimated latency (s) for a live context. */

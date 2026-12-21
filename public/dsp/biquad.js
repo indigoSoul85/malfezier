@@ -44,6 +44,12 @@ export class Biquad {
         b0 = 1 + alpha * A; b1 = -2 * cos; b2 = 1 - alpha * A;
         a0 = 1 + alpha / A; a1 = -2 * cos; a2 = 1 - alpha / A;
         break;
+      case 'highshelf': {
+        const s = 2 * Math.sqrt(A) * alpha;
+        b0 = A * (A + 1 + (A - 1) * cos + s); b1 = -2 * A * (A - 1 + (A + 1) * cos); b2 = A * (A + 1 + (A - 1) * cos - s);
+        a0 = A + 1 - (A - 1) * cos + s; a1 = 2 * (A - 1 - (A + 1) * cos); a2 = A + 1 - (A - 1) * cos - s;
+        break;
+      }
       default:
         throw new Error(`Unknown biquad type: ${type}`);
     }

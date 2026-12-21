@@ -27,6 +27,13 @@ test('peaking applies its gain at the center frequency', () => {
   assert.ok(Math.abs(db(pk.magnitudeAt(100))) < 0.2);
 });
 
+test('high shelf lifts the top by its gain and leaves the bottom alone', () => {
+  const shelf = new Biquad('highshelf', 1500, Math.SQRT1_2, 4, FS);
+  assert.ok(Math.abs(db(shelf.magnitudeAt(15000)) - 4) < 0.1);
+  assert.ok(Math.abs(db(shelf.magnitudeAt(1500)) - 2) < 0.1);
+  assert.ok(Math.abs(db(shelf.magnitudeAt(50))) < 0.05);
+});
+
 test('all-pass has a flat magnitude', () => {
   const ap = new Biquad('allpass', 150, Math.SQRT1_2, 0, FS);
   for (const f of [20, 150, 1000, 15000]) assert.ok(Math.abs(db(ap.magnitudeAt(f))) < 1e-6);

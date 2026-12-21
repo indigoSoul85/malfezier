@@ -59,6 +59,23 @@ test('single-sample spikes are caught too', () => {
   assert.ok(peak(out[0]) <= CEIL * (1 + 1e-6));
 });
 
+test('peaks between the samples stay under the ceiling as well', () => {
+  // A quarter of the sample rate at 45°: every sample sits 3 dB below the real peak.
+  const x = Float32Array.from({ length: FS }, (_, i) => 1.3 * Math.sin((Math.PI / 2) * i + Math.PI / 4));
+  assert.ok(peak(x) < CEIL, 'the samples alone look harmless');
+  const { out, maxGr } = limit([x, x.slice()]);
+  assert.ok(maxGr > 2, `only ${maxGr.toFixed(2)} dB of limiting`);
+  const real = rms(out[0], FS / 2) * Math.SQRT2;
+  assert.ok(real <= CEIL * 1.01, `real peak ${db(real).toFixed(2)} dBFS`);
+});
+
+test('told to leave alone what fits, it passes full scale sample for sample', () => {
+  const x = sine(FS, 11025, 0.5, 1);
+  const { out, maxGr, latency } = limit([x, x.slice()], { ceilingDb: 0, truePeak: false });
+  assert.equal(maxGr, 0);
+  assert.deepEqual(out[0].subarray(latency), x.subarray(0, x.length - latency));
+});
+
 test('bass stays clean when limited hard (no cycle-by-cycle crackle)', () => {
   for (const f of [40, 60, 100, 200]) {
     const x = sine(FS, f, 2, 2.5); // ~9 dB over the ceiling

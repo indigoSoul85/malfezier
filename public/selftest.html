@@ -47,15 +47,14 @@
       return p;
     }
 
-    async function render(p, { inputGain = 1, volumeDb = 0, rotate = true, source = clip.channels } = {}) {
+    async function render(p, { inputGain = 1, volumeDb = 0, bypass = false, source = clip.channels } = {}) {
       const len = source[0].length;
       const oc = new OfflineAudioContext(2, len + FS / 10, FS);
       const e = await createEngine(oc);
       e.setParams(p, { immediate: true });
       e.setVolume(volumeDb, { immediate: true });
-      e.setBypass(false, { immediate: true });
+      e.setBypass(bypass, { immediate: true });
       e.input.gain.value = inputGain;
-      if (!rotate) e.limiter.parameters.get('rotate').value = 0;
       const buf = oc.createBuffer(2, len, FS);
       source.forEach((d, c) => buf.copyToChannel(d, c));
       const src = new AudioBufferSourceNode(oc, { buffer: buf });
@@ -64,6 +63,19 @@
       src.start();
       const out = await oc.startRendering();
       return out.getChannelData(0);
+    }
+
+    /** Total harmonic distortion of a tone at `f` Hz (harmonics 2–10), in percent. */
+    function thdOf(b, f, a, e) {
+      const goertzel = (freq) => {
+        const w = (2 * Math.PI * freq) / FS;
+        let re = 0, im = 0;
+        for (let i = a; i < e; i++) { re += b[i] * Math.cos(w * i); im -= b[i] * Math.sin(w * i); }
+        return Math.hypot(re, im);
+      };
+      let harm = 0;
+      for (let k = 2; k <= 10; k++) harm += goertzel(k * f) ** 2;
+      return (100 * Math.sqrt(harm)) / goertzel(f);
     }
 
     const results = [];
@@ -79,8 +91,7 @@
       const [dry, wet, full] = await Promise.all([render(dryP), render(mouthP), render(params(base, 60))]);
       const L = Math.round((LOOKAHEAD_MS / 1000) * FS); // Mouth Tamer lookahead
 
-      // Latency of the all-off chain vs the source (limiter look-ahead). Matched
-      // on the high band: the phase rotator delays only the lows, by a few ms.
+      // Latency of the all-off chain vs the source (limiter look-ahead).
       const hs = hi(clip.channels[0]), hd = hi(dry), hw = hi(wet);
       let best = 0, bestLag = 0;
       for (let lag = 0; lag < 600; lag++) {
@@ -113,7 +124,7 @@
       // peak must be rounded by the curve, not flattened at the shaper's edge.
       // (A clean, unclipped peak stays within 0.05% for ~8 samples; the old
       // flat-clipping shaper held it for ~60.)
-      const hot = await render(params(base, 100, ['sat']), { inputGain: 3.2, rotate: false });
+      const hot = await render(params(base, 100, ['sat']), { inputGain: 3.2 });
       let worstPlateau = 0;
       for (const p of clip.events.plosives) {
         const a = idx(p.start) + bestLag, e = idx(p.end) + bestLag;
@@ -153,12 +164,29 @@
           if (Math.abs(lv) > Math.abs(worst.level)) worst = { level: lv, where: `${p.name} at ${amt}` };
         }
       }
-      check(`Worst voice level change across all presets (${worst.where})`, worst.level, 'within ±3 dB', Math.abs(worst.level) <= 3);
+      check(`Worst voice level change across all presets (${worst.where})`, worst.level, 'within ±2 dB', Math.abs(worst.level) <= 2);
+
+      // The whole volume range has to survive: a source that gets louder must
+      // come out just as much louder, right up to full scale, and as clean.
+      const [soft, strong] = await Promise.all([-14, 10].map((d) => render(params(base, 40), { inputGain: Math.pow(10, d / 20) })));
+      const range = db(vowelRms(strong, bestLag + L) / vowelRms(soft, bestLag + L));
+      check('A voice 24 dB louder comes out louder by', range, '24 ±1 dB', Math.abs(range - 24) <= 1);
+
+      const tone = Float32Array.from({ length: FS * 3 }, (_, i) => 0.89 * Math.sin((2 * Math.PI * 300 * i) / FS));
+      const toneOut = await render(params(base, 40, ['mouth', 'comp', 'sat', 'tone']), { source: [tone, tone] });
+      const toneThd = thdOf(toneOut, 300, idx(1.5), idx(2.9));
+      check('Tone at −1 dBFS through Soft Focus at 40: distortion (THD)', toneThd, '< 0.5 %', toneThd < 0.5, '%');
+
+      const fullScale = clip.channels.map((c) => { const k = 1 / peak(clip.channels[0], 0, N); return c.map((v) => v * k); });
+      const original = await render(params(base, 40), { source: fullScale, bypass: true });
+      let changed = 0;
+      for (let i = 0; i < N; i++) if (original[i + bestLag] !== fullScale[0][i]) changed++;
+      check('“Hear original” with a full-scale source: samples that differ from it', changed, 'none', changed === 0, '');
 
       // Output volume: louder must stay clean.
       const loud = await render(params(base, 40), { volumeDb: 18 });
       const loudPeak = db(peak(loud, 0, loud.length));
-      check('Soft Focus with Output volume at +18 dB: highest sample', loudPeak, '≤ −1 dBFS', loudPeak <= -0.99, 'dBFS');
+      check('Soft Focus with Output volume at +18 dB: highest sample', loudPeak, '≤ −0.3 dBFS', loudPeak <= -0.299, 'dBFS');
       const atZero = await render(params(base, 40));
       const louder = db(vowelRms(loud, bestLag + L) / vowelRms(atZero, bestLag + L));
       check('Voice loudness gained by +18 dB of Output volume', louder, '≥ 8 dB', louder >= 8);
@@ -167,15 +195,7 @@
       const bass = new Float32Array(bassN);
       for (let i = 0; i < bassN; i++) bass[i] = 2.5 * Math.sin((2 * Math.PI * 60 * i) / FS); // ~9 dB over
       const bassOut = await render(params(base, 0, []), { source: [bass, bass] });
-      const goertzel = (b, f, a, e) => {
-        const w = (2 * Math.PI * f) / FS;
-        let re = 0, im = 0;
-        for (let i = a; i < e; i++) { re += b[i] * Math.cos(w * i); im -= b[i] * Math.sin(w * i); }
-        return Math.hypot(re, im);
-      };
-      let harm = 0;
-      for (let k = 2; k <= 10; k++) harm += goertzel(bassOut, 60 * k, idx(0.5), idx(1.9)) ** 2;
-      const thd = (100 * Math.sqrt(harm)) / goertzel(bassOut, 60, idx(0.5), idx(1.9));
+      const thd = thdOf(bassOut, 60, idx(0.5), idx(1.9));
       check('60 Hz bass limited by 9 dB: distortion (THD)', thd, '< 1 %', thd < 1, '%');
     } catch (err) {
       results.push({ name: `Error: ${err.message}`, value: NaN, need: '', unit: '', ok: false });

@@ -7,26 +7,46 @@
 // individual waveform cycles, which is the crackle a fast compressor makes
 // when pushed. Then it releases smoothly.
 //
-//   x ─► stereo peak ─► gain needed ─► min over HOLD ─► release ─► 2 box filters (LOOKAHEAD) ─► g
-//   x ─► delay (LOOKAHEAD) ───────────────────────────────────────────────────────────── × g ─► y
+//   x ─► true stereo peak ─► gain needed ─► min over HOLD ─► release ─► 2 box filters (LOOKAHEAD) ─► g
+//   x ─► delay (LOOKAHEAD) ────────────────────────────────────────────────────────────────── × g ─► y
 //
 // Why it never overshoots: the two box filters together average the last
 // LOOKAHEAD samples of the held gain, and every one of those held values was
 // computed with the sample now leaving the delay line inside its window, so
 // each is ≤ the gain that sample needs, and so is their average.
+//
+// "True" peak: the sound card draws a smooth curve through the samples, and
+// that curve can rise above all of them. The detector also measures the curve
+// at three points between each pair of samples, so the ceiling can sit almost
+// at full scale instead of leaving 1 dB unused for safety.
 
 import { timeCoef } from './envelope.js';
 
 export const LIMITER_DEFAULTS = Object.freeze({
-  ceilingDb: -1, // dBFS: highest sample the limiter lets out
+  ceilingDb: -0.3, // dBFS: highest level the limiter lets out
   releaseMs: 120, // how fast the gain recovers after the hold
+  truePeak: true, // false: look at the samples only
 });
 
 export const LIMITER_LOOKAHEAD_MS = 5;
 export const LIMITER_HOLD_MS = 15;
 
+// Windowed-sinc interpolators for ¼, ½ and ¾ of the way from one sample to the
+// next, each looking at HALF samples on either side of the gap.
+const HALF = 6;
+const TAPS = 2 * HALF;
+const BETWEEN = [0.25, 0.5, 0.75].map((f) => {
+  const taps = Float64Array.from({ length: TAPS }, (_, k) => {
+    const t = k - (HALF - 1) - f;
+    const w = Math.cos((Math.PI * t) / (2 * HALF + 1));
+    return ((t === 0 ? 1 : Math.sin(Math.PI * t) / (Math.PI * t)) * w * w);
+  });
+  const sum = taps.reduce((a, b) => a + b, 0);
+  return taps.map((v) => v / sum);
+});
+
 /** Latency (samples) of a default Limiter at this sample rate. */
-export const limiterLatency = (sampleRate) => Math.max(3, Math.round(LIMITER_LOOKAHEAD_MS * 1e-3 * sampleRate)) - 1;
+export const limiterLatency = (sampleRate) => Math.max(3, Math.round(LIMITER_LOOKAHEAD_MS * 1e-3 * sampleRate)) - 1 + HALF;
 
 export class Limiter {
   constructor({
@@ -41,7 +61,7 @@ export class Limiter {
     const span = Math.max(3, Math.round(lookaheadMs * 1e-3 * sampleRate));
     this.boxA = Math.ceil(span / 2);
     this.boxB = span - this.boxA + 1; // the two boxes together cover `span` samples
-    this.delay = span - 1;
+    this.delay = span - 1 + HALF; // the peak detector looks HALF samples ahead
     this.hold = Math.max(span, Math.round(holdMs * 1e-3 * sampleRate));
 
     // Sliding-window minimum of the needed gain (monotonic deque in a ring).
@@ -62,6 +82,9 @@ export class Limiter {
 
     this.lines = Array.from({ length: channels }, () => new Float32Array(this.delay));
     this.w = 0;
+    // The last TAPS samples, stored twice so they can always be read in one run.
+    this.recent = Array.from({ length: channels }, () => new Float64Array(2 * TAPS));
+    this.h = 0;
     this.gain = 1;
 
     this.params = { ...LIMITER_DEFAULTS };
@@ -74,9 +97,10 @@ export class Limiter {
   }
 
   setParams(p = {}) {
-    for (const k of Object.keys(LIMITER_DEFAULTS)) {
+    for (const k of ['ceilingDb', 'releaseMs']) {
       if (typeof p[k] === 'number' && Number.isFinite(p[k])) this.params[k] = p[k];
     }
+    if (typeof p.truePeak === 'boolean') this.params.truePeak = p.truePeak;
     this.ceiling = Math.pow(10, this.params.ceilingDb / 20);
     this.relCoef = timeCoef(this.params.releaseMs * 1e-3, this.fs);
   }
@@ -95,16 +119,29 @@ export class Limiter {
     const cap = this.cap;
     const { dqVal, dqAt, bufA, bufB, boxA, boxB, lines } = this;
     const D = this.delay;
+    const { truePeak } = this.params;
     let minGain = 1;
 
     for (let i = 0; i < n; i++) {
-      // 1) Gain this sample needs (stereo-linked, so the image doesn't move).
+      // 1) Gain needed HALF samples back, by that sample and the curve from it
+      //    to the next (stereo-linked, so the image doesn't move).
       let pk = 0;
+      const h = this.h;
       for (let c = 0; c < C; c++) {
-        const x = inC ? input[c < inC ? c : 0][i] : 0;
-        const a = x < 0 ? -x : x;
+        const r = this.recent[c];
+        r[h] = r[h + TAPS] = inC ? input[c < inC ? c : 0][i] : 0;
+        const a = Math.abs(r[h + HALF]);
         if (a > pk) pk = a;
+        if (!truePeak) continue;
+        for (let f = 0; f < BETWEEN.length; f++) {
+          const taps = BETWEEN[f];
+          let v = 0;
+          for (let k = 0; k < TAPS; k++) v += taps[k] * r[h + 1 + k];
+          if (v < 0) v = -v;
+          if (v > pk) pk = v;
+        }
       }
+      this.h = h + 1 === TAPS ? 0 : h + 1;
       const need = pk > ceiling ? ceiling / pk : 1;
 
       // 2) Minimum over the hold window.

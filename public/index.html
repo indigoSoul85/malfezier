@@ -107,10 +107,10 @@
         <div class="field volume-field">
           <label for="volume">Output volume</label>
           <div class="range-row">
-            <input type="range" id="volume" min="-24" max="12" step="0.5" value="0" aria-describedby="volume-hint">
+            <input type="range" id="volume" min="-24" max="24" step="0.5" value="0" aria-describedby="volume-hint">
             <output for="volume" id="volume-out">0 dB</output>
           </div>
-          <p class="hint" id="volume-hint">Louder than this needs your speakers' own volume, under <em>Settings › System › Sound › All sound devices</em>.</p>
+          <p class="hint" id="volume-hint">0 dB is as loud as the original. Turn it up for a quiet source; past that, raise your speakers' own volume under <em>Settings › System › Sound › All sound devices</em>.</p>
           <p class="hint hint-warn" id="limit-warning" role="status"></p>
         </div>
       </section>
@@ -265,9 +265,9 @@
           <li>Install a virtual cable. The free <a href="https://vb-audio.com/Cable/" target="_blank" rel="noopener noreferrer">VB-CABLE driver</a> works well; VoiceMeeter, Virtual Audio Cable and BlackHole are recognised too.</li>
           <li>Send sound into the cable. For everything, set <strong>CABLE Input</strong> as the Windows output device. For one app, set it as that app's output in <em>Settings › System › Sound › Volume mixer</em>. For calls only, set it as the <em>Default Communication Device</em>.</li>
           <li>Under <em>Listen to</em>, choose the cable's other end (<strong>CABLE Output</strong>), and under <em>Play through</em> your speakers or headphones. Malfezier suggests both.</li>
-          <li>If the cable is your Windows output, the taskbar volume now controls the cable. Set your speakers' own volume under <em>All sound devices</em>.</li>
+          <li>If the cable is your Windows output, the taskbar volume now controls the cable, not your speakers. Leave it at 100% and set your speakers' own volume under <em>All sound devices</em>, or you only get part of their range.</li>
         </ol>
-        <p>Malfezier runs at whatever sample rate your devices use. If you hear crackles after a while, setting both ends of the cable to the same rate as your speakers helps.</p>
+        <p>Malfezier runs at whatever sample rate your devices use, and keeps the cable and your speakers in step. Setting both ends of the cable to the same rate as your speakers saves Windows a conversion.</p>
       </div>
     </details>
     <label class="switch">

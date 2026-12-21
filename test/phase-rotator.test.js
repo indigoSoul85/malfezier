@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PhaseRotator } from '../public/dsp/phase-rotator.js';
-import { Limiter } from '../public/dsp/limiter.js';
+import { Limiter, LIMITER_DEFAULTS } from '../public/dsp/limiter.js';
 import { MouthTamer, MOUTH_DEFAULTS } from '../public/dsp/mouth-tamer.js';
 import { makeMouthyClip, runBlocks, peak, rms, db, idx, sine } from './signals.js';
 
@@ -65,6 +65,6 @@ test('with the limiter maxed out, rotation makes the voice ≥ 3 dB louder', () 
     const rotated = vowelStats(run(rotate(x)));
     const gain = db(rotated.rms / plain.rms);
     assert.ok(gain >= 3, `${pitch} Hz voice: only ${gain.toFixed(1)} dB louder`);
-    assert.ok(peak(run(rotate(x))) <= Math.pow(10, -1 / 20) * (1 + 1e-6));
+    assert.ok(peak(run(rotate(x))) <= Math.pow(10, LIMITER_DEFAULTS.ceilingDb / 20) * (1 + 1e-6));
   }
 });

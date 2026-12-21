@@ -1,6 +1,7 @@
 // Malfezier app: state, audio routing, preview, shortcuts and the render loop.
 
 import { createEngine } from './engine.js';
+import { openIntake } from './intake.js';
 import { PRESETS, DEFAULT_PRESET_ID, DEFAULT_AMOUNT } from './presets.js';
 import { resolve, toEngineParams, pin, unpin, clonePreset, sanitizePreset } from './macro.js';
 import { loadState, saveState, exportPreset, importPreset } from './store.js';
@@ -67,7 +68,7 @@ let ctx = null;
 let engine = null;
 let enginePromise = null;
 let devices = { inputs: [], outputs: [{ deviceId: 'default', groupId: '', label: '', kind: 'audiooutput' }], hasLabels: false };
-let live = null; // { kind: 'device' | 'tab', stream, source, device, name }
+let live = null; // { kind: 'device' | 'tab', stream, source (see intake.js), device, name }
 let preview = null; // { source, buffer, label, isClip }
 let clipBuffer = null;
 let silentSince = 0;
@@ -130,7 +131,7 @@ async function rebuildEngine() {
   if (!ctx) return;
   const resume = preview ? { buffer: preview.buffer, label: preview.label, isClip: preview.isClip } : null;
   stopPreviewSource();
-  if (live) try { live.source.disconnect(); } catch { /* not connected */ }
+  live?.source.close();
   const old = ctx;
   engine?.dispose();
   ctx = null;
@@ -140,10 +141,25 @@ async function rebuildEngine() {
   await old.close().catch(() => {});
   if (!live && !resume) return;
   await ensureEngine();
-  if (live) live.source = ctx.createMediaStreamSource(live.stream);
+  if (live) {
+    const current = live;
+    const source = await openSource(current.stream);
+    if (live === current) live.source = source;
+    else source.close(); // stopped meanwhile
+  }
   if (resume) await playPreview(resume.isClip ? await getClipBuffer() : resume.buffer, resume.label, { isClip: resume.isClip });
-  else live.source.connect(engine.input);
+  else live?.source.connect(engine.input);
   syncStatus();
+}
+
+/** Captured sound as a source for the engine. */
+async function openSource(stream) {
+  for (;;) {
+    if (!engine) await ensureEngine();
+    const source = await openIntake(ctx, stream, { buffering: state.latencyHint });
+    if (source.context === ctx) return source;
+    source.close(); // the engine was rebuilt meanwhile
+  }
 }
 
 async function refreshDevices() {
@@ -239,7 +255,7 @@ async function startLive({ auto = false } = {}) {
         throw err;
       }
       state.wantLive = false;
-      attachLive({ kind: 'tab', stream: cap.stream, device: null, name: cap.surface === 'browser' ? 'A browser tab' : 'Shared screen sound' });
+      await attachLive({ kind: 'tab', stream: cap.stream, device: null, name: cap.surface === 'browser' ? 'A browser tab' : 'Shared screen sound' });
       if (cap.surface !== 'browser') {
         notify('tab', 'You shared a whole screen or window, so the original sound still plays alongside the softened one. Share a single tab to hear only Malfezier’s version.');
       } else if (!cap.suppressed) {
@@ -252,7 +268,9 @@ async function startLive({ auto = false } = {}) {
 
     await ensureEngine();
     try {
-      await ensurePermission();
+      // Asking opens the default microphone for a moment, which can drop a
+      // Bluetooth headset to call quality. Once is enough.
+      if (await permissionState() !== 'granted') await ensurePermission();
     } catch {
       throw new Error('Audio access is blocked. Click the icon at the left of the address bar, allow the microphone (that is how Chrome names audio inputs), then press Start listening again.');
     }
@@ -275,7 +293,7 @@ async function startLive({ auto = false } = {}) {
     const stream = await openInput(input.deviceId, { sampleRate: ctx.sampleRate });
     state.inputId = input.deviceId;
     state.wantLive = true;
-    attachLive({ kind: 'device', stream, device: input, name: displayName(input) });
+    await attachLive({ kind: 'device', stream, device: input, name: displayName(input) });
     if (isMonitor(input)) {
       notify('mic', `“${displayName(input)}” records what your sound card plays. Play through a different device than the one it records, or the sound will loop.`);
     } else if (!isVirtual(input)) {
@@ -298,9 +316,9 @@ async function startLive({ auto = false } = {}) {
   }
 }
 
-function attachLive(next) {
+async function attachLive(next) {
+  const source = await openSource(next.stream);
   closeLive();
-  const source = ctx.createMediaStreamSource(next.stream);
   live = { ...next, source };
   silentSince = 0;
   persist();
@@ -348,7 +366,7 @@ function wakeContext() {
 
 function closeLive() {
   if (!live) return;
-  try { live.source.disconnect(); } catch { /* not connected */ }
+  live.source.close();
   live.stream.getTracks().forEach((t) => t.stop());
   live = null;
 }
@@ -630,7 +648,7 @@ function frame(now) {
   if (live && now - lastLatency > 1000) {
     lastLatency = now;
     const inLat = live.stream.getAudioTracks()[0]?.getSettings?.().latency || 0;
-    const ms = Math.round((engine.totalLatency() + inLat) * 1000);
+    const ms = Math.round((engine.totalLatency() + inLat + live.source.delay()) * 1000);
     $('#latency').textContent = `${formatRate(ctx.sampleRate)} · about ${ms} ms behind`;
   }
 }
