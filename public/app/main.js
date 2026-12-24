@@ -914,18 +914,26 @@ window.addEventListener('blur', () => {
 
 const canRun = window.isSecureContext && 'AudioWorkletNode' in window;
 
+/** Where GitHub Pages publishes this repository. */
+const ONLINE_COPY = 'https://indigosoul85.github.io/malfezier/';
+
 /** Malfezier runs from its own local server or from any https address. */
 function whyItCantRun() {
   if (location.protocol === 'file:') {
-    return 'Malfezier can’t process audio when opened as a file. Run start.cmd (or npm start) and use the address it opens.';
+    return 'Malfezier can’t process audio when opened as a file. Use the online copy, or run start.cmd (or npm start) and use the address it opens.';
   }
   if (!window.isSecureContext) {
-    return 'Browsers only allow audio processing on secure pages. Open Malfezier from an https address, or run it on this computer with start.cmd.';
+    return 'Browsers only allow audio processing on secure pages. Use the online copy, or run Malfezier on this computer with start.cmd.';
   }
   return 'This browser can’t process audio the way Malfezier needs. Use a recent Chrome or Edge.';
 }
 if (!canRun) {
-  notify('env', whyItCantRun(), { kind: 'error', dismissible: false });
+  const elsewhere = location.protocol === 'file:' || !window.isSecureContext;
+  notify('env', whyItCantRun(), {
+    kind: 'error',
+    dismissible: false,
+    action: elsewhere ? { label: 'Open the online copy', href: ONLINE_COPY } : null,
+  });
   powerBtn.disabled = true;
 }
 

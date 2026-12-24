@@ -2,16 +2,27 @@
 
 Modern microphones capture lip smacks, saliva clicks, popping P's, sibilance and over-articulated consonants far too clearly. Malfezier sits between the sound and your speakers or headphones and softens that on purpose. Turn one dial until it stops bothering you.
 
-It runs in Chrome or Edge as a plain web page, either from a hosted copy or from your own computer. All processing happens in your browser: no audio is uploaded, there is no account, and there are no npm dependencies. It works with the sound setup you already have: it doesn't need a particular sample rate, a particular cable, or any Windows setting changed.
+It runs in Chrome or Edge as a plain web page: open **<https://indigosoul85.github.io/malfezier/>**, or run it from your own computer. All processing happens in your browser: no audio is uploaded, there is no account, and there are no npm dependencies. It works with the sound setup you already have: it doesn't need a particular sample rate, a particular cable, or any Windows setting changed.
 
 ## Quick start
 
-Open Malfezier one of two ways:
+1. Open **<https://indigosoul85.github.io/malfezier/>** in Chrome or Edge. There is nothing to install.
+2. Press **Play test clip** under *Try it on a sample* and turn the dial to hear what it does. Hold **Space** to compare with the original.
+3. To soften real sound, choose a source under **Sound path › Listen to** and press **Start listening**. A browser tab needs nothing else. For everything your computer plays, set up a virtual cable once ([below](#everything-your-computer-plays-a-virtual-cable)).
 
-- **Hosted copy**: if this repository publishes to GitHub Pages, the link is in its *About* box. Nothing to install.
-- **On your own computer**: install [Node.js](https://nodejs.org/) 20 or newer, download this repository, and double-click `start.cmd` (or run `npm start`). Chrome opens at <http://127.0.0.1:5173/>.
+### Using the online copy
 
-Then pick what to listen to under **Sound path › Listen to**. Settings are remembered per address, so the hosted copy and a local copy keep separate presets (use Export and Import to move them).
+- **Chrome asks to use your microphone** the first time you choose a cable or device: that's its name for every audio input, cables included. Allow it for the site, not just this time, if you want *Start listening when this page opens* to work.
+- **Nothing leaves your computer.** GitHub only serves the page's files. The sound is processed in your browser and never uploaded.
+- **Settings and presets stay in this browser.** A copy run on your own computer keeps its own; move presets between them with *Export* and *Import* under *Fine-tune each stage*.
+- **It updates itself** whenever this repository changes. Reload the page for the newest version.
+- **Keep the tab open while you listen**, and bookmark it for next time. It needs an internet connection to open; to use Malfezier offline, run it on your own computer.
+
+### On your own computer
+
+Install [Node.js](https://nodejs.org/) 20 or newer, download [this repository](https://github.com/indigoSoul85/malfezier) (*Code › Download ZIP*, then unzip it), and double-click `start.cmd` (or run `npm start`). Chrome opens at <http://127.0.0.1:5173/>. This copy works offline and stays at the version you downloaded. Opening `index.html` straight from the folder doesn't work: browsers won't run the page from a file.
+
+## Choosing what to soften
 
 ### One browser tab (nothing to install)
 
@@ -87,7 +98,7 @@ npm run make-clip  # writes test/fixtures/mouthy.wav
 
 The server uses port 5173. If another copy is already running there, `start.cmd` just opens it. If a different program holds the port, it moves to the next free one up to 5182 (settings are remembered per port). Choose a port yourself with `npm start -- --port=5200` or the `PORT` environment variable.
 
-Open <http://127.0.0.1:5173/selftest.html> to render the test clip through the **real** engine and worklets (OfflineAudioContext). It checks click and sibilance reduction, voice preservation, latency, loudness across every preset, the volume range, and distortion on loud sources.
+Open <http://127.0.0.1:5173/selftest.html>, or <https://indigosoul85.github.io/malfezier/selftest.html> for the online copy, to render the test clip through the **real** engine and worklets (OfflineAudioContext). It checks click and sibilance reduction, voice preservation, latency, loudness across every preset, the volume range, and distortion on loud sources.
 
 | Path | Role |
 |---|---|
@@ -103,7 +114,8 @@ Open <http://127.0.0.1:5173/selftest.html> to render the test clip through the *
 
 ## Troubleshooting
 
-- **start.cmd says Node.js wasn't found**: `start.cmd` uses `node` from the Windows PATH. If that fails, it looks for the newest Node 20+ in the usual places (nvm, nvm-windows, fnm, Volta, or the official installer). Node that exists only inside Git Bash, set up by nvm in `~/.bashrc`, is found this way too. If it still fails, install Node from <https://nodejs.org/> or run `npm start` from a terminal where `node` works.
+- **start.cmd says Node.js wasn't found**: `start.cmd` uses `node` from the Windows PATH. If that fails, it looks for the newest Node 20+ in the usual places (nvm, nvm-windows, fnm, Volta, or the official installer). Node that exists only inside Git Bash, set up by nvm in `~/.bashrc`, is found this way too. If it still fails, install Node from <https://nodejs.org/> or run `npm start` from a terminal where `node` works. Or skip Node altogether and use the [online copy](https://indigosoul85.github.io/malfezier/).
+- **"Malfezier can't process audio…"**: the page was opened straight from the folder, or from a plain `http://` address other than 127.0.0.1. Browsers only let it work from a secure address: use the online copy, or `start.cmd`.
 - **No sound at all**: if Windows plays into a cable, Malfezier must be listening to it. Press Win+Ctrl+V to get your speakers back. After about eight seconds of silence the page says where to look.
 - **"No virtual cable was found"**: listen to a browser tab instead, or install a cable and restart Windows, then reload the page.
 - **A tab plays twice**: share a single tab, not a window or screen. Only a tab can be silenced at its source.
@@ -116,9 +128,11 @@ Open <http://127.0.0.1:5173/selftest.html> to render the test clip through the *
 
 Best in Chrome or Edge 110 or newer. Browsers that can't choose an output device play through the system default. Written for Windows; the cable names it recognises include macOS ones.
 
-## Publishing your own copy
+## Publishing
 
-Everything the browser needs is in `public/`, with relative paths throughout, so any static HTTPS host works. For GitHub Pages, `.github/workflows/pages.yml` runs the tests and publishes `public/` on every push to `main`. Turn it on once under *Settings › Pages › Source: GitHub Actions*.
+The online copy comes from `.github/workflows/pages.yml`. Every push to `main` runs the unit tests and, if they pass, publishes `public/` to <https://indigosoul85.github.io/malfezier/> a few minutes later. If a test fails, nothing is published and the previous version stays online. Browsers may keep the old files for up to 10 minutes, so give a change that long before checking it there.
+
+Everything the browser needs is in `public/`, with relative paths throughout, so any static HTTPS host works too. To publish a fork with GitHub Pages, turn it on once under *Settings › Pages › Source: GitHub Actions*.
 
 ## License
 

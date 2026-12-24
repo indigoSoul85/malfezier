@@ -14,7 +14,8 @@ if not defined NODE (
 
 if not defined NODE (
   echo Node.js 20 or newer was not found on this computer.
-  echo Install it from https://nodejs.org/ and double-click start.cmd again.
+  echo Install it from https://nodejs.org/ and double-click start.cmd again,
+  echo or use Malfezier online, with nothing to install: https://indigosoul85.github.io/malfezier/
   pause
   exit /b 1
 )
