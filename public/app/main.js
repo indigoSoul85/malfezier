@@ -8,7 +8,7 @@ import { loadState, saveState, exportPreset, importPreset } from './store.js';
 import {
   TAB_SOURCE, supportsSinkId, supportsTabCapture, sinkIdFor, permissionState, ensurePermission,
   listDevices, pickInput, pickOutput, assertNoLoop, wouldLoop, openInput, openTabCapture,
-  isVirtual, isMonitor, displayName,
+  isVirtual, isMonitor, displayName, cableFeed,
 } from './devices.js';
 import { makeMouthyClip } from './testclip.js';
 import {
@@ -403,6 +403,8 @@ async function onDeviceChange() {
   if (!live && state.wantLive && state.source === 'device' && devices.inputs.some((d) => d.deviceId === state.inputId)) {
     await startLive({ auto: true });
   }
+  // Windows may now play somewhere else: keep the silence notice true.
+  if (live && silentSince === -1 && $('#notices [data-id="silent"]')) notifySilent();
 }
 
 /* ---------------------------------------------------------------- preview */
@@ -549,6 +551,16 @@ function syncPower() {
 const formatRate = (hz) => `${+(hz / 1000).toFixed(1)} kHz`;
 const BUFFER_NAMES = { interactive: 'shortest delay', balanced: 'balanced buffering', playback: 'steadiest buffering' };
 
+/** What reaches the cable being listened to, judging by Windows' defaults. */
+function cableHint(input) {
+  const feed = cableFeed(input, devices.outputs);
+  if (feed.everything) return 'Windows plays into this cable, so whatever it plays comes out softened.';
+  if (feed.everything === false) {
+    return `Windows plays to “${feed.systemName}”, so only ${feed.calls ? 'calls and apps' : 'apps'} you point at this cable come out softened.`;
+  }
+  return 'Whatever plays into this cable comes out softened.';
+}
+
 /** The pipe diagram, the hint under the lists and the engine read-out. */
 function renderPath() {
   const out = devices.outputs.find((d) => d.deviceId === state.outputId);
@@ -564,7 +576,7 @@ function renderPath() {
 
   $('#path-hint').textContent = live?.kind === 'tab'
     ? 'Chrome silences the tab itself, so you hear only Malfezier’s version. No Windows setting was changed.'
-    : live && isVirtual(live.device) ? 'Whatever plays into this cable comes out softened.'
+    : live && isVirtual(live.device) ? cableHint(live.device)
     : live ? 'Listening to a device rather than a cable. Use headphones so it can’t hear your speakers.'
     : 'Listen to a virtual cable to soften everything your computer plays, or to a browser tab to soften just that tab with nothing to install.';
 
@@ -616,11 +628,37 @@ function watchSilence(now, inDb) {
   if (!silentSince) silentSince = now;
   if (now - silentSince < SILENT_AFTER_MS) return;
   silentSince = -1;
-  notify('silent', live.kind === 'tab'
-    ? 'Nothing is arriving from the tab. If it is playing, choose the tab again and leave “Also share tab audio” on.'
-    : isVirtual(live.device)
-      ? `Nothing is arriving from “${live.name}”. Is anything playing into the other end of that cable? Check the output device in Windows sound settings, or the app’s own output.`
-      : `Nothing is arriving from “${live.name}”.`);
+  notifySilent();
+}
+
+/** Say where to look. For a cable, that depends on where Windows sends its sound. */
+function notifySilent() {
+  if (live.kind === 'tab') {
+    notify('silent', 'Nothing is arriving from the tab. If it is playing, choose the tab again and leave “Also share tab audio” on.');
+    return;
+  }
+  if (!isVirtual(live.device)) {
+    notify('silent', `Nothing is arriving from “${live.name}”.`);
+    return;
+  }
+  const feed = cableFeed(live.device, devices.outputs);
+  if (feed.everything) {
+    notify('silent', 'Nothing is playing right now. Windows sends its sound into the cable, so anything you play comes out here, softened. If something is playing, check that app’s own output setting.');
+    return;
+  }
+  const end = feed.endName ? `“${feed.endName}”` : 'the cable';
+  const why = feed.everything === false
+    ? `Windows plays to “${feed.systemName}”, so only ${feed.calls ? 'calls and apps' : 'apps'} you point at the cable reach Malfezier.`
+    : `Only sound played into ${end} reaches Malfezier.`;
+  notify('silent', `Nothing is arriving from “${live.name}”. ${why} To soften everything, set the output to ${end} under Settings › System › Sound. For sound in Chrome, listen to a browser tab instead: no Windows change needed.`, {
+    action: supportsTabCapture() ? { label: 'Listen to a tab instead', onClick: listenToTab } : null,
+  });
+}
+
+/** Switch the source to a browser tab, as if it were chosen under Listen to. */
+function listenToTab() {
+  inputSelect.value = TAB_SOURCE;
+  inputSelect.dispatchEvent(new Event('change'));
 }
 
 function frame(now) {

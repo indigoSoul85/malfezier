@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   isVirtual, isMonitor, displayName, cableKey, wouldLoop, assertNoLoop,
-  sortDevices, pickInput, pickOutput, sinkIdFor,
+  sortDevices, pickInput, pickOutput, sinkIdFor, cableFeed,
 } from '../public/app/devices.js';
 
 const dev = (kind, deviceId, label, groupId = '') => ({ kind, deviceId, label, groupId });
@@ -53,6 +53,25 @@ test('only the two ends of the same cable count as a loop', () => {
   ));
   assert.throws(() => assertNoLoop(cableOut, cableIn), /loop/);
   assert.doesNotThrow(() => assertNoLoop(cableOut, cableAIn));
+});
+
+test('says whether Windows plays into the cable being listened to', () => {
+  const in16 = dev('audiooutput', 'c16', 'CABLE In 16ch (VB-Audio Virtual Cable)');
+  const def16 = dev('audiooutput', 'default', 'Default - CABLE In 16ch (VB-Audio Virtual Cable)');
+  const callsCable = dev('audiooutput', 'communications', 'Communications - CABLE Input (VB-Audio Virtual Cable)');
+  const callsSpeakers = dev('audiooutput', 'communications', 'Communications - Speakers (Realtek(R) Audio)');
+  for (const def of [defCable, def16]) {
+    const feed = cableFeed(cableOut, [def, callsCable, speakers, in16, cableIn]);
+    assert.equal(feed.everything, true, def.label);
+    assert.equal(feed.endName, 'CABLE Input (VB-Audio Virtual Cable)', 'the plain input, not its 16-channel twin');
+  }
+  assert.deepEqual(cableFeed(cableOut, [defSpeakers, callsCable, speakers, cableIn]), {
+    everything: false, calls: true, systemName: 'Speakers (Realtek(R) Audio)', endName: 'CABLE Input (VB-Audio Virtual Cable)',
+  });
+  assert.equal(cableFeed(cableOut, [defSpeakers, callsSpeakers, speakers, cableIn]).calls, false);
+  assert.equal(cableFeed(cableOut, [defSpeakers, cableAIn]).endName, '', 'a second cable is not this one’s other end');
+  assert.deepEqual(cableFeed(cableOut, [dev('audiooutput', 'default', '')]), { everything: null, calls: null, systemName: '', endName: '' },
+    'names still hidden: unknown, not "no"');
 });
 
 test('before audio access is granted there is still a system default output', () => {

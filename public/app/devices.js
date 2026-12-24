@@ -53,6 +53,26 @@ export function wouldLoop(input, output) {
   return cableKey(input) === cableKey(output);
 }
 
+/**
+ * Where Windows sends its sound, seen from the cable `input`: does the system
+ * default (everything) or the default for calls play into this cable? null
+ * while the names are still hidden. Also names the default output and the
+ * cable's other end ("CABLE Input" rather than its 16-channel twin).
+ */
+export function cableFeed(input, outputs = []) {
+  const named = (id) => outputs.find((d) => d.deviceId === id && realName(d));
+  const sys = named('default');
+  const calls = named('communications');
+  const ends = outputs.filter((d) => !isPseudo(d) && wouldLoop(input, d));
+  const end = ends.find((d) => !/\b\d+\s?ch\b/i.test(realName(d))) || ends[0];
+  return {
+    everything: sys ? wouldLoop(input, sys) : null,
+    calls: calls ? wouldLoop(input, calls) : null,
+    systemName: sys ? realName(sys) : '',
+    endName: end ? realName(end) : '',
+  };
+}
+
 /** Throws if routing to `output` would feed it back into `input`. */
 export function assertNoLoop(input, output) {
   if (wouldLoop(input, output)) {
